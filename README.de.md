@@ -1,0 +1,200 @@
+<p align="center"><img src="client/public/logo.svg" alt="MakaBoard" width="420"></p>
+
+# MakaBoard
+
+Selbst gehostetes Team-Whiteboard (Open-Source-Alternative zu Miro), gebaut auf [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT-Lizenz). English: [README.md](README.md)
+Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb mit **Docker Compose**.
+
+## Funktionen
+
+| Bereich | Umsetzung |
+|---|---|
+| Optik | Punktpapier als Hintergrund (läuft mit Zoom und Verschieben mit), weiche Schatten unter Post-its, Karten und Videos |
+| Formen, Pfeile, Frames, Flussdiagramme, Freihand, Text, Bilder | Excalidraw (Strg + Pfeiltaste legt verbundene Formen an) |
+| Post-its | Leiste unten: „Post-it“ anklicken und lostippen oder aufs Board ziehen; 8 Farben, Handschrift, leicht angehobene Ecken. Ausgewählte Post-its lassen sich über die Leiste darüber umfärben |
+| Tabellen | „Tabelle“ in der Leiste unten: Doppelklick oder Lostippen bearbeitet eine Zelle, **Tab** springt weiter (am Ende entsteht eine neue Zeile), Pfeiltasten wechseln die Zelle. Zeilen und Spalten über die Leiste einfügen/löschen. Aus Excel kopierte Zellen mit **Strg + V** einfügen → fertige Tabelle |
+| Reaktionen | 👍 ❤️ 😂 😮 🎉 👀 ✅ ❓ 👎 🔥 an Post-its und Karten, z. B. als Lesebestätigung. Auch mit Leserechten möglich; Klick auf eine Reaktion = mitreagieren, Namen im Tooltip |
+| Wer arbeitet woran | Mauszeiger mit Namen, farbiger Rahmen um das, was andere gerade ausgewählt haben, mit Namensschild (Vorname, beim Schreiben mit Stift). Text erscheint schon während des Tippens |
+| Dateien | PDF, Word, Excel, PowerPoint, Text, CSV, ZIP, Videos … über „Datei“, Drag & Drop aus dem Explorer oder Strg + V. Karte mit echter Vorschau (PDF: erste Seite, Word: Text, Excel: Tabelle, PowerPoint: erste Folie). Doppelklick öffnet PDFs, Bilder und Videos im Board, alles andere wird heruntergeladen |
+| Links, Videos, Power BI | „Link“ oder einfach einfügen/ablegen: YouTube- und Vimeo-Links werden als Video eingebettet, **Power-BI-Berichte** als lebender Bericht (siehe unten), SharePoint-/Office-Links und Webseiten als Karte |
+| Mindmaps | „Mindmap“: Gliederung eintippen → Mindmap wird beidseitig angeordnet. Knoten auswählen: **Alt + →** Unterpunkt, **Alt + ↓** Nachbarpunkt, „Ordnen“ ordnet neu an |
+| Übersicht | **Meine Boards** (persönlicher Bereich), **Mit mir geteilt**, Team-Räume; Boards mit echtem Vorschaubild |
+| Rechte | Jedes Board einzeln teilen: Personen mit **Lesen** oder **Bearbeiten** einladen. Zusätzlich Team-Räume mit Rollen **Besitzer / Bearbeiten / Lesen** und optional „alle Angemeldeten dürfen lesen/bearbeiten“. Es gilt das höhere Recht; Änderungen wirken sofort, auch bei offenen Boards |
+| Export | PNG, SVG, Excalidraw-Datei (Menü links oben) |
+| Admins | Keycloak-Rolle `OIDC_ADMIN_ROLE` oder `ADMIN_USERS` → sehen und verwalten alle Räume |
+
+**Power BI:** Bericht in Power BI öffnen und die Adresse aus dem Browser einfügen – oder *Datei → Bericht einbetten → Website oder Portal* und den Link bzw. den iframe-Code einfügen. Jeder sieht den Bericht mit dem **eigenen** Microsoft-Konto und den eigenen Power-BI-Rechten; MakaBoard speichert keine Daten daraus. Voraussetzung: MakaBoard läuft über **HTTPS**, und der Browser darf sich in eingebetteten Seiten bei Microsoft anmelden (bei Edge/Chrome mit Firmenkonto üblich). „Im Web veröffentlichen“-Links (`/view?r=…`) funktionieren ohne Anmeldung – nur für öffentliche Daten verwenden.
+
+**Noch nicht enthalten** (Miro hat das): Vorlagen-Bibliothek, Abstimmungen, Timer, Präsentationsmodus, Kommentare, Versionsverlauf pro Board,
+Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Collabora oder OnlyOffice).
+
+### Neu in 0.3.0
+
+- **MakaBoard** mit neuem Logo (vorher „Macaroni“)
+- Jedes Board einzeln teilen (Lesen/Bearbeiten), „Meine Boards“ und „Mit mir geteilt“
+- Sehen, wer was ausgewählt hat und gerade schreibt
+- Tabellen wie in Miro, Einfügen aus Excel
+- Emoji-Reaktionen, auch mit Leserechten
+- Power-BI-Berichte auf dem Board
+- Rückmeldung beim Drücken und Popups, die aus ihrem Auslöser wachsen (nach dem Skill `apple-design`)
+
+### Neu in 0.2.0
+
+- Neues Erscheinungsbild: Punktpapier, Post-its mit Schatten und Handschrift, Einfüge-Leiste unten, Kontextleiste über der Auswahl
+- Dateien (PDF, Word, Excel, PowerPoint …) mit Vorschau, Öffnen im Board, Download; Drag & Drop und Strg + V
+- Links und YouTube-/Vimeo-Videos auf dem Board
+- Echte Vorschaubilder in der Übersicht, neue Anmeldeseite, Teilen-Dialog
+
+## Voraussetzungen
+
+- Linux-Server mit Docker und Docker Compose (2 CPU, 2 GB RAM reichen für ein Werk)
+- DNS-Name, z. B. `board.example.com`, und ein Reverse Proxy mit HTTPS (Beispiele in `deploy/`)
+- Zugang zur Keycloak-Admin-Konsole
+- Der Server muss Keycloak direkt erreichen (Abfrage der Konfiguration und Token-Austausch)
+
+## 1. Keycloak einrichten (einmalig)
+
+In der Keycloak-Admin-Konsole im gewünschten Realm:
+
+1. **Clients → Create client**
+   - Client type: *OpenID Connect*, Client ID: `makaboard`
+   - *Client authentication*: **On**; *Standard flow*: **an**; *Direct access grants*: aus
+   - *Root URL*: `https://board.example.com`
+   - *Valid redirect URIs*: `https://board.example.com/auth/callback`
+   - *Valid post logout redirect URIs*: `https://board.example.com/*`
+   - *Web origins*: `https://board.example.com`
+2. Reiter **Credentials** → *Client secret* kopieren → später `OIDC_CLIENT_SECRET`.
+3. Reiter **Advanced** → *Proof Key for Code Exchange Code Challenge Method*: `S256` (empfohlen).
+4. Optional: **Realm roles → Create role** `makaboard-admin` und den Admins zuweisen.
+5. Prüfen, dass die Benutzer eine **E-Mail-Adresse** haben (bei LDAP/AD-Anbindung: Mapper für `mail`).
+   Raum-Mitglieder werden über die E-Mail zugeordnet; ohne E-Mail über den Benutzernamen.
+
+Issuer-Adresse für `.env`: `https://<keycloak-host>/realms/<realm>` (bei Keycloak vor Version 17: `https://<keycloak-host>/auth/realms/<realm>`).
+
+## 2. Installation
+
+```bash
+# Projektordner auf den Server kopieren, z. B. nach /opt/makaboard
+cd /opt/makaboard
+cp .env.example .env
+nano .env            # APP_BASE_URL, SESSION_SECRET, POSTGRES_PASSWORD, OIDC_* ausfüllen
+docker compose up -d --build
+docker compose logs -f app   # „MakaBoard läuft auf Port 3000“ abwarten
+```
+
+Dann den Reverse Proxy einrichten (`deploy/Caddyfile.example` oder `deploy/nginx.conf.example`) und
+`https://board.example.com` aufrufen. Die App lauscht nur auf `127.0.0.1:3000`.
+
+Wichtig beim Reverse Proxy: **WebSocket-Weiterleitung** (Upgrade-Header) muss aktiv sein, sonst funktioniert
+die Live-Zusammenarbeit nicht. Bei nginx außerdem `client_max_body_size` mindestens so groß wie `MAX_ATTACHMENT_MB`
+setzen (Standard bei nginx: 1 MB – größere Dateien würden sonst abgelehnt).
+
+**Keycloak mit firmeninterner Zertifizierungsstelle:** CA-Datei nach `certs/` legen, in `docker-compose.yml` das
+Volume `./certs:/certs:ro` einkommentieren und in `.env` `NODE_EXTRA_CA_CERTS=/certs/<datei>.pem` setzen.
+
+## 3. Betrieb
+
+| Aufgabe | Befehl |
+|---|---|
+| Status / Logs | `docker compose ps` / `docker compose logs -f app` |
+| Update einspielen | neuen Code einspielen, dann `docker compose up -d --build` (Datenbank-Migrationen laufen automatisch) |
+| Sicherung | `scripts/backup.sh` (legt `backups/makaboard-*.sql.gz` an, löscht Sicherungen älter als 14 Tage) |
+| Tägliche Sicherung | cron: `30 2 * * * cd /opt/makaboard && scripts/backup.sh >> backups/backup.log 2>&1` |
+| Wiederherstellen | `scripts/restore.sh backups/makaboard-JJJJMMTT-HHMMSS.sql.gz` |
+| Gesundheitscheck | `curl http://127.0.0.1:3000/healthz` |
+
+Sicherungen zusätzlich auf ein anderes System kopieren (z. B. Fileserver-Backup).
+
+## Fehlersuche
+
+| Problem | Ursache / Lösung |
+|---|---|
+| Nach der Keycloak-Anmeldung landet man wieder auf der Anmeldeseite | Reverse Proxy setzt `X-Forwarded-Proto` nicht, oder `APP_BASE_URL` weicht von der Adresse im Browser ab |
+| Keycloak meldet „Invalid redirect uri“ | *Valid redirect URIs* im Client muss exakt `https://board.example.com/auth/callback` sein |
+| Board zeigt dauerhaft „Offline“ | Reverse Proxy leitet keine WebSockets weiter (Upgrade-Header, siehe `deploy/nginx.conf.example`) |
+| Log: „Keycloak/OIDC nicht erreichbar“ | Server erreicht Keycloak nicht (DNS, Firewall) oder Zertifikat unbekannt → `NODE_EXTRA_CA_CERTS` |
+| Person sieht ihren Raum nicht mehr | Mitglieder sind über die E-Mail eingetragen – hat sich die E-Mail in Keycloak/AD geändert, neu eintragen |
+| Hochladen bricht mit „413“ ab | nginx-Grenze `client_max_body_size` zu klein (siehe `deploy/nginx.conf.example`) |
+| YouTube-Video zeigt „Fehler 153“ | Proxy oder Firewall entfernt den Referer – die App sendet bewusst nur die eigene Adresse als Herkunft |
+| Video bleibt schwarz | Rechner der Nutzer dürfen youtube.com bzw. vimeo.com nicht erreichen (Proxy/Firewall) |
+
+## Konfiguration (`.env`)
+
+| Variable | Pflicht | Bedeutung |
+|---|---|---|
+| `APP_BASE_URL` | ja | Öffentliche Adresse, z. B. `https://board.example.com` |
+| `SESSION_SECRET` | ja | Mind. 32 Zeichen Zufall (`openssl rand -hex 32`) |
+| `POSTGRES_PASSWORD` | ja | Datenbank-Passwort (nur Buchstaben/Ziffern) |
+| `OIDC_ISSUER_URL` | ja | Keycloak-Realm-Adresse |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | ja | Aus dem Keycloak-Client |
+| `OIDC_ADMIN_ROLE` | nein | Keycloak-Rolle oder Gruppe für Admins |
+| `ADMIN_USERS` | nein | E-Mails/Benutzernamen der Admins, kommagetrennt |
+| `APP_NAME` | nein | Angezeigter Name (Standard „MakaBoard“) |
+| `SESSION_MAX_AGE_HOURS` | nein | Sitzungsdauer, Standard 12 |
+| `MAX_FILE_MB` | nein | Max. Größe von Bildern auf dem Board, Standard 10 |
+| `MAX_ATTACHMENT_MB` | nein | Max. Größe hochgeladener Dateien (PDF, Office …), Standard 25 |
+| `TRUST_PROXY` | nein | Anzahl Proxies vor der App, Standard 1 bei https |
+
+## Sicherheit
+
+- Anmeldung nur über Keycloak (Authorization Code Flow mit PKCE, Abmeldung auch bei Keycloak).
+- Sitzungen serverseitig in PostgreSQL, Cookie `HttpOnly`, `SameSite=Lax`, bei https `Secure`.
+- Rechte werden bei jeder Anfrage und jeder Live-Änderung auf dem Server geprüft (Leser können nicht schreiben).
+- Content Security Policy: keine externen Skripte; Schriften kommen vom eigenen Server.
+  Excalidraws eingebauter CDN-Ersatz (esm.sh) wird absichtlich blockiert – Meldungen dazu in der Browser-Konsole sind normal.
+- Schreibende API-Aufrufe von fremden Adressen werden abgelehnt.
+- Dateien: Ausführbare und im Browser aktive Formate (z. B. `.exe`, `.js`, `.html`, `.svg`) werden abgelehnt.
+  Nur PDFs, Bilder, Videos und Textdateien werden im Browser angezeigt, alles andere als Download ausgeliefert
+  (`X-Content-Type-Options: nosniff`, Sandbox-CSP). Abruf nur mit Zugriff auf das Board.
+- Vorschauen von PDF/Office entstehen im Browser der hochladenden Person; der Server öffnet keine Dokumente.
+- Eingebettete Videos laden direkt von YouTube/Vimeo (Referer: nur die Adresse des Boards, kein Pfad).
+
+## Technik
+
+- `server/` – Node.js 22, Express 5, Socket.IO, openid-client, PostgreSQL (`pg`)
+- `client/` – React 19, Vite, Excalidraw 0.18 (Schriften werden beim Build nach `client/public/fonts` kopiert)
+- Datenmodell: `users`, `rooms`, `room_members`, `boards` (Excalidraw-Elemente als JSONB, Vorschaubild), `board_files` (Bilder und Karten),
+  `board_attachments` (hochgeladene Dateien als `bytea` – stecken damit automatisch in jeder Datenbank-Sicherung), `session`
+- Dateien, die seit 14 Tagen auf keinem Board mehr liegen, werden automatisch gelöscht.
+- Punktpapier und Schatten zeichnet eine eigene Ebene unter der (transparenten) Excalidraw-Fläche – rein optisch, nichts davon wird gespeichert.
+  Bild-Export (PNG/SVG) daher mit transparentem Hintergrund.
+- Live-Abgleich: Elemente mit Versionsnummer, Konfliktauflösung wie in Excalidraw (höhere Version gewinnt);
+  der Server speichert alle 2 Sekunden. Gelöschte Elemente werden nach 24 h endgültig entfernt.
+- Ausgelegt für **eine** App-Instanz (kein Cluster). Für ein Werk mit einigen hundert Nutzern ausreichend.
+
+## Entwicklung und Tests
+
+```bash
+npm install
+# Datenbank lokal bereitstellen, .env.dev.example nach .env.dev kopieren, dann:
+npm run dev:server
+npm run dev:client   # http://localhost:5173
+```
+
+`AUTH_MODE=dev` erlaubt eine Anmeldung ohne Passwort – **nur zum Testen**, nie im Echtbetrieb.
+
+Ende-zu-Ende-Test mit echtem Browser gegen einen Test-Anmeldedienst:
+
+```bash
+npm run build
+npm run mock-oidc &                       # Test-OIDC auf Port 4000
+APP_BASE_URL=http://localhost:3000 OIDC_ISSUER_URL=http://localhost:4000 OIDC_CLIENT_ID=makaboard \
+OIDC_CLIENT_SECRET=makaboard-test-secret OIDC_ALLOW_INSECURE=true DATABASE_URL=postgres://... \
+SESSION_SECRET=$(openssl rand -hex 32) npm start &
+NODE_PATH=$(npm root -g) npm run test:e2e   # braucht: npm i -g playwright, Chrome unter /usr/bin/google-chrome
+```
+
+Der Test prüft u. a. Anmeldung, Räume, Rollen, Punktpapier und Schatten, Post-its, Mindmaps, Live-Abgleich zwischen vier Nutzern,
+Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Videos, Drag & Drop, Bilder, Leserechte,
+Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Power BI, Teilen einzelner Boards,
+Reaktionen, Rechteänderungen ohne Neuladen, Vorschaubilder, Speicherung und Abmeldung (84 Prüfungen). Testdateien liegen in `tests/fixtures/`.
+
+## Lizenzen
+
+Übergabe an die IT: `docs/UEBERGABE.md`. Übungen zum Weiterentwickeln mit GitHub Copilot: `docs/UEBUNGEN.md`.
+
+Eigener Code: MIT-Lizenz (siehe `LICENSE`). Verwendete Bibliotheken u. a. Excalidraw (MIT), React (MIT), Express (MIT),
+Socket.IO (MIT), openid-client (MIT), node-postgres (MIT), pdf.js (Apache 2.0), Schrift Archivo (SIL Open Font License).
+
+`npm audit` meldet Funde nur in Abhängigkeiten, die Excalidraw für den Mermaid-Import mitbringt (laufen im Browser);
+die Server-Abhängigkeiten (`npm audit --omit=dev`) sind ohne Befund.

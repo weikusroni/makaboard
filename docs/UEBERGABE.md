@@ -1,0 +1,34 @@
+# Übergabe an die IT / den Entwickler
+
+Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe geben.
+
+## Was gebraucht wird
+
+- Linux-VM mit Docker + Docker Compose (2 CPU, 2–4 GB RAM, 20 GB Platte – Dateien liegen in der Datenbank)
+- DNS-Name, z. B. `board.firma.local`, TLS-Zertifikat, Reverse Proxy (nginx/Caddy, Beispiele in `deploy/`)
+- Keycloak-Client (Anleitung: `README.de.md`, Abschnitt 1)
+- Optional: Keycloak-Rolle `makaboard-admin` für Admins
+
+## Schritte
+
+1. Code auf den Server (Git-Repo oder Zip) → `cp .env.example .env` → Werte setzen
+   (`SESSION_SECRET`: `openssl rand -hex 32`).
+2. `docker compose up -d --build`, Log prüfen: `docker compose logs -f app`
+3. Reverse Proxy: WebSocket-Header weiterleiten, `client_max_body_size 30m` (nginx).
+4. Firmen-CA für Keycloak? → `NODE_EXTRA_CA_CERTS` (README.de.md, Abschnitt 2).
+5. Backup per cron einrichten (`scripts/backup.sh`), Sicherungen zusätzlich wegkopieren.
+6. Test: zwei Personen – Board anlegen und über „Teilen“ freigeben, Post-it, Tabelle, Reaktion, Datei hochladen, PDF öffnen, YouTube-Link, Power-BI-Bericht.
+
+## Bitte prüfen
+
+- Dürfen die Clients youtube.com / vimeo.com erreichen? (sonst bleiben Videos schwarz)
+- Proxy entfernt keinen `Referer`-Header (YouTube-Fehler 153)
+- Speicher: Uploads bis 25 MB pro Datei (`MAX_ATTACHMENT_MB`), DB-Wachstum beobachten
+- Power BI: MakaBoard muss über **HTTPS** laufen; die Clients müssen `app.powerbi.com` und `login.microsoftonline.com` erreichen
+  und die Anmeldung in eingebetteten Seiten zulassen (Edge/Chrome mit Firmenkonto: Standard). Rechte bleiben in Power BI.
+
+## Zum Mitentwickeln für Fachanwender
+
+Fachanwender können kleine Änderungen selbst mit GitHub Copilot umsetzen (Übungen: `docs/UEBUNGEN.md`).
+Hilfreich ist: ein internes Git-Repository (Fork) mit Schreibrecht, eine Test-Instanz (gleiche Compose-Datei,
+eigene Datenbank) und eine kurze Abnahme, bevor etwas auf die produktive Instanz geht.

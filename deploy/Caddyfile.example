@@ -1,0 +1,6 @@
+# Einfachster Reverse Proxy mit automatischem HTTPS (Caddy).
+# Bei internem Zertifikat statt Let's Encrypt:  tls /pfad/zert.pem /pfad/schluessel.pem
+board.example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}

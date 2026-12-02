@@ -1,0 +1,66 @@
+# Übungen: MakaBoard mit GitHub Copilot weiterentwickeln
+
+Für den Einstieg ohne Programmiererfahrung. Jede Übung ist klein, sichtbar und in 15–60 Minuten machbar.
+Copilot schreibt den Code – du beschreibst, was du willst, prüfst das Ergebnis im Browser und entscheidest.
+
+## Einmal einrichten (mit dem Entwickler, ca. 1 Stunde)
+
+1. VS Code installieren, Erweiterungen **GitHub Copilot** und **GitHub Copilot Chat**, mit dem Firmen-GitHub-Konto anmelden.
+2. Node.js 22 installieren, Repository klonen (`git clone …`), im Ordner `npm install`.
+3. Lokale Datenbank: `docker run -d --name makaboard-db -e POSTGRES_PASSWORD=dev -p 5432:5432 postgres:16-alpine`
+4. Datei `.env.dev.example` kopieren und `.env.dev` nennen (Inhalt passt so). Dann zwei Terminals in VS Code:
+   - `npm run dev:server`
+   - `npm run dev:client` → Browser: http://localhost:5173 (Anmeldung ohne Passwort, nur lokal!)
+5. Copilot-Chat öffnen (Sprechblase rechts oben), Modus **Agent** wählen. Damit darf Copilot Dateien ändern;
+   jede Änderung zeigt er an, du klickst **Keep** oder **Undo**.
+
+Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Experiment rückgängig zu machen
+(`git restore .`). Fehlermeldungen einfach in den Chat kopieren.
+
+## Stufe 1 – Aussehen ändern (nur eine Datei)
+
+**1. Neue Post-it-Farbe „Mint“**
+> Prompt: „Füge in client/src/tools/postit.ts eine neunte Post-it-Farbe ‚Mint‘ (#c8f5e0) hinzu.“
+> Prüfen: Board öffnen → Pfeil neben „Post-it“ → neue Farbe da?
+
+**2. Begrüßung auf der Anmeldeseite ändern**
+> Prompt: „Ändere in client/src/pages/LoginPage.tsx die Überschrift in ‚…‘.“
+> Lernziel: wo Texte stehen, wie die Seite neu lädt.
+
+**3. Hauptfarbe (Königsblau) ändern**
+> Prompt: „Ändere die Akzentfarbe in client/src/styles.css von #2f49d1 auf das Grün #1e7a4f, auch in der Excalidraw-Anpassung.“
+
+## Stufe 2 – kleine Funktion
+
+**4. Tastenkürzel: N legt ein Post-it an**
+> Prompt: „Wenn auf dem Board die Taste N gedrückt wird und gerade kein Text bearbeitet wird, soll ein gelbes Post-it in der Bildschirmmitte entstehen. Nutze insertPostit aus client/src/tools/postit.ts und baue das in client/src/pages/BoardPage.tsx ein, ähnlich wie die Alt+Pfeil-Kürzel.“
+
+**5. Post-it-Zähler**
+> Prompt: „Zeige in der Kopfzeile des Boards (board-title) die Anzahl der Post-its an, z. B. ‚12 Notizen‘.“
+> Lernziel: Daten aus der Zeichenfläche lesen (`api.getSceneElements()`).
+
+**6. Vorlage „Retrospektive“**
+> Prompt: „Ergänze im Dock einen Button ‚Vorlage‘, der drei Rahmen ‚Gut gelaufen‘, ‚Verbessern‘, ‚Maßnahmen‘ nebeneinander einfügt (convertToExcalidrawElements, type frame).“
+
+## Stufe 3 – mit Server (gemeinsam mit dem Entwickler)
+
+**7. Board duplizieren** – Button auf der Board-Karte in der Übersicht, neuer API-Endpunkt in `server/src/api.ts`.
+
+**8. Kopfzeile ein-/ausschalten** – in der Tabellen-Leiste ein Knopf „Kopfzeile“, der die erste Zeile ohne Tönung zeigt.
+> Prompt: „Füge in client/src/board/SelectionBar.tsx im Tabellen-Modus einen Knopf ‚Kopfzeile‘ hinzu. Die Logik gehört nach client/src/tools/table.ts (Farben HEADER/BODY). Erst erklären, dann bauen.“
+
+## Stufe 4 – Richtung Lean-Board (Planung zuerst)
+
+**9. Vorlage „Problemlösungsstory“** – Rahmen mit 4 Quadranten (Problem, Ursache mit 5×Warum, Maßnahmen als Tabelle, Wirksamkeit).
+> Prompt: „Plane eine Vorlage ‚Problemlösungsstory‘ für MakaBoard: ein Frame mit vier Quadranten, im Maßnahmen-Quadranten eine Tabelle (insertTable aus client/src/tools/table.ts) mit den Spalten Was, Wer, Bis wann, Status. Noch nichts ändern – zeig mir die Dateien und Schritte.“
+
+**10. Warum-Baum** – die Mindmap-Logik (`client/src/tools/mindmap.ts`) als waagerechter Baum mit „Warum?“-Stufen.
+> Prompt: „Wie könnte ich aus der Mindmap-Funktion einen 5-Why-Baum machen, der nur nach rechts wächst und jede Ebene mit ‚Warum?‘ beschriftet? Erst erklären.“
+
+Das Repository enthält den Skill **apple-design** (`.claude/skills/`). Copilot nutzt ihn automatisch, wenn es um Animationen, Gesten oder Bedienung geht – du kannst ihn auch direkt ansprechen: „Nutze den Skill apple-design und prüfe die Reaktions-Popups.“
+
+## Tipps
+
+- Copilot fragen, bevor er baut: „Erkläre mir, welche Dateien du dafür ändern würdest.“
+- Nach jeder Änderung: `npx tsc -p client/tsconfig.json --noEmit` (findet Tippfehler im Code).
+- Erst lokal, dann Test-Instanz, dann produktiv – nie direkt auf dem Server ändern.

@@ -1,0 +1,156 @@
+import type { ReactNode, SVGProps } from "react";
+
+/** Schlichte Linien-Symbole (24er Raster), Farbe über currentColor. */
+function Icon({ children, size = 20, ...rest }: SVGProps<SVGSVGElement> & { size?: number; children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      {...rest}
+    >
+      {children}
+    </svg>
+  );
+}
+
+type P = SVGProps<SVGSVGElement> & { size?: number };
+
+export const IconBack = (p: P) => (
+  <Icon {...p}>
+    <path d="M15 18l-6-6 6-6" />
+  </Icon>
+);
+export const IconPencil = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
+    <path d="M13.5 6.5l4 4" />
+  </Icon>
+);
+export const IconPlus = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+export const IconLink = (p: P) => (
+  <Icon {...p}>
+    <path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1" />
+    <path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1" />
+  </Icon>
+);
+export const IconPaperclip = (p: P) => (
+  <Icon {...p}>
+    <path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" />
+  </Icon>
+);
+export const IconMindmap = (p: P) => (
+  <Icon {...p}>
+    <rect x="9" y="9.5" width="6" height="5" rx="1.6" />
+    <rect x="2.5" y="3.5" width="5" height="4" rx="1.3" />
+    <rect x="16.5" y="3.5" width="5" height="4" rx="1.3" />
+    <rect x="16.5" y="16.5" width="5" height="4" rx="1.3" />
+    <path d="M9 11c-2 0-2.5-3.5-4-3.5M15 11c2 0 2.5-3.5 4-3.5M15 13c2 0 2.5 3.5 4 3.5" />
+  </Icon>
+);
+export const IconDownload = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+  </Icon>
+);
+export const IconExternal = (p: P) => (
+  <Icon {...p}>
+    <path d="M14 4h6v6M20 4l-9 9" />
+    <path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+  </Icon>
+);
+export const IconOpen = (p: P) => (
+  <Icon {...p}>
+    <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </Icon>
+);
+export const IconClose = (p: P) => (
+  <Icon {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+export const IconShare = (p: P) => (
+  <Icon {...p}>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" />
+    <path d="M18 8v6M15 11h6" />
+  </Icon>
+);
+export const IconUsers = (p: P) => (
+  <Icon {...p}>
+    <circle cx="9" cy="8.5" r="3" />
+    <path d="M3.5 19c.6-3 2.7-4.7 5.5-4.7s4.9 1.7 5.5 4.7" />
+    <path d="M15.5 5.8a3 3 0 0 1 0 5.4M17.5 14.6c1.6.6 2.6 2.1 3 4.4" />
+  </Icon>
+);
+export const IconSettings = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </Icon>
+);
+export const IconTrash = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12a2 2 0 0 0 2 1.8h7a2 2 0 0 0 2-1.8l1-12M9 7V4.8a.8.8 0 0 1 .8-.8h4.4a.8.8 0 0 1 .8.8V7" />
+  </Icon>
+);
+export const IconChild = (p: P) => (
+  <Icon {...p}>
+    <rect x="3" y="4" width="7" height="5" rx="1.5" />
+    <rect x="14" y="15" width="7" height="5" rx="1.5" />
+    <path d="M6.5 9v3.5a5 5 0 0 0 5 5H14" />
+  </Icon>
+);
+export const IconSibling = (p: P) => (
+  <Icon {...p}>
+    <rect x="13" y="3.5" width="8" height="5" rx="1.5" />
+    <rect x="13" y="15.5" width="8" height="5" rx="1.5" />
+    <path d="M3 12h4.5M7.5 12c2.5 0 2.5-6 5.5-6M7.5 12c2.5 0 2.5 6 5.5 6" />
+  </Icon>
+);
+export const IconTidy = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 6h10M4 12h16M4 18h7" />
+  </Icon>
+);
+export const IconPlay = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M10 8.8v6.4l5.2-3.2z" fill="currentColor" stroke="none" />
+  </Icon>
+);
+export const IconCopy = (p: P) => (
+  <Icon {...p}>
+    <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" />
+    <path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" />
+  </Icon>
+);
+export const IconLogout = (p: P) => (
+  <Icon {...p}>
+    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16.5L14.5 12 10 7.5M14.5 12H4" />
+  </Icon>
+);
+export const IconChevronDown = (p: P) => (
+  <Icon {...p}>
+    <path d="M7 10l5 5 5-5" />
+  </Icon>
+);
+
+export const IconTable = (p: P) => (
+  <Icon {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+    <path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10M15 9.5v10" />
+  </Icon>
+);

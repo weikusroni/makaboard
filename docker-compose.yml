@@ -1,0 +1,37 @@
+services:
+  app:
+    build: .
+    image: makaboard:latest
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://makaboard:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}@db:5432/makaboard
+    # Nur lokal erreichbar – davor gehört ein Reverse Proxy mit HTTPS (siehe README).
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Bei Keycloak mit interner Zertifizierungsstelle: CA-Datei einbinden und
+    # NODE_EXTRA_CA_CERTS=/certs/firmen-ca.pem in .env setzen.
+    # volumes:
+    #   - ./certs:/certs:ro
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: makaboard
+      POSTGRES_USER: makaboard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U makaboard -d makaboard"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-data:

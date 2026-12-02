@@ -1,0 +1,200 @@
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { useEffect, useRef } from "react";
+
+/**
+ * Papier unter der (transparenten) Zeichenfläche: Punktraster, das mit Zoom und Verschieben mitläuft,
+ * und weiche Schatten unter Post-its, Karten und Videos. Rein optisch – nichts davon wird gespeichert.
+ */
+
+const DOT_COLOR = "64, 62, 54";
+const BASE_STEP = 24;
+/** Form wird weit links gezeichnet, nur der Schatten landet an der richtigen Stelle. */
+const OFF = 30000;
+
+type ShadowKind = "postit" | "card" | "node";
+
+interface View {
+  scrollX: number;
+  scrollY: number;
+  zoom: number;
+}
+
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+
+function shadowKind(el: ExcalidrawElement): ShadowKind | null {
+  const tb = (el.customData as { tb?: string } | undefined)?.tb;
+  if (tb === "postit") return "postit";
+  if (tb === "file" || tb === "link" || tb === "video" || tb === "embed") return "card";
+  if (tb === "mindmap") return "node";
+  return null;
+}
+
+/** Eckenradius wie Excalidraw ihn zeichnet (in Szenen-Einheiten). */
+function cornerRadius(el: ExcalidrawElement): number {
+  const data = el.customData as { r?: number; w?: number } | undefined;
+  if (el.type === "image") return data?.r && data.w ? (data.r * el.width) / data.w : 0;
+  if (!el.roundness) return 0;
+  const x = Math.min(Math.abs(el.width), Math.abs(el.height));
+  if (el.roundness.type === 3) {
+    const fixed = el.roundness.value ?? 32;
+    return x <= fixed / 0.25 ? x * 0.25 : fixed;
+  }
+  return x * 0.25;
+}
+
+function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  if (r > 0.5) ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+  else ctx.rect(x, y, w, h);
+}
+
+function setShadow(ctx: CanvasRenderingContext2D, dpr: number, color: string, blur: number, offsetY: number) {
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur * dpr;
+  ctx.shadowOffsetX = OFF * dpr;
+  ctx.shadowOffsetY = offsetY * dpr;
+}
+
+function drawShadow(ctx: CanvasRenderingContext2D, dpr: number, kind: ShadowKind, w: number, h: number, r: number, z: number) {
+  // Schatten wachsen mit dem Zoom, bleiben beim Herauszoomen aber sichtbar
+  const s = Math.max(0.7, Math.min(1.8, z));
+  ctx.fillStyle = "#000";
+  if (kind === "postit") {
+    // Auflagekante
+    setShadow(ctx, dpr, "rgba(48, 40, 18, 0.24)", 3 * s, 1.5 * s);
+    roundRectPath(ctx, 0, 0, w, h, r);
+    ctx.fill();
+    // Die untere Hälfte hebt sich leicht – die Ecken werfen mehr Schatten als die Mitte
+    setShadow(ctx, dpr, "rgba(48, 40, 18, 0.36)", 14 * s, 9 * s);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.05, h * 0.5);
+    ctx.lineTo(w * 0.95, h * 0.5);
+    ctx.lineTo(w * 0.985, h - 1.5 * s);
+    ctx.quadraticCurveTo(w * 0.5, h - Math.min(h * 0.1, 22 * s), w * 0.015, h - 1.5 * s);
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  if (kind === "card") {
+    setShadow(ctx, dpr, "rgba(35, 36, 39, 0.12)", 4 * s, 1.5 * s);
+    roundRectPath(ctx, 0, 0, w, h, r);
+    ctx.fill();
+    setShadow(ctx, dpr, "rgba(35, 36, 39, 0.14)", 30 * s, 14 * s);
+    roundRectPath(ctx, w * 0.06, h * 0.2, w * 0.88, h * 0.78, r);
+    ctx.fill();
+    return;
+  }
+  setShadow(ctx, dpr, "rgba(35, 36, 39, 0.13)", 9 * s, 3 * s);
+  roundRectPath(ctx, 0, 0, w, h, r);
+  ctx.fill();
+}
+
+export function drawPaper(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  dpr: number,
+  elements: readonly ExcalidrawElement[],
+  view: View,
+) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const z = view.zoom;
+
+  // Punktraster: Abstand verdoppeln, wenn es beim Herauszoomen zu dicht würde
+  let sceneStep = BASE_STEP;
+  while (sceneStep * z < 13) sceneStep *= 2;
+  const step = sceneStep * z;
+  const alpha = Math.min(1, 0.55 + (step - 13) / 30) * 0.3;
+  const radius = Math.max(0.85, Math.min(1.5, 1.15 * Math.sqrt(z)));
+  const ox = mod(view.scrollX * z, step);
+  const oy = mod(view.scrollY * z, step);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = `rgba(${DOT_COLOR}, ${alpha.toFixed(3)})`;
+  ctx.beginPath();
+  for (let x = ox; x <= width + step; x += step) {
+    const px = Math.round(x * dpr) / dpr;
+    for (let y = oy; y <= height + step; y += step) {
+      const py = Math.round(y * dpr) / dpr;
+      ctx.moveTo(px + radius, py);
+      ctx.arc(px, py, radius, 0, Math.PI * 2);
+    }
+  }
+  ctx.fill();
+
+  // Schatten (Elemente in einem Rahmen werden wie in Excalidraw auf den Rahmen beschnitten)
+  const frames = new Map<string, ExcalidrawElement>();
+  for (const el of elements) if (el.type === "frame" || el.type === "magicframe") frames.set(el.id, el);
+  for (const el of elements) {
+    if (el.isDeleted) continue;
+    const kind = shadowKind(el);
+    if (!kind) continue;
+    const x = (el.x + view.scrollX) * z;
+    const y = (el.y + view.scrollY) * z;
+    const w = Math.abs(el.width) * z;
+    const h = Math.abs(el.height) * z;
+    const margin = 60 * z + 40;
+    if (x > width + margin || y > height + margin || x + w < -margin || y + h < -margin) continue;
+    ctx.save();
+    const frame = el.frameId ? frames.get(el.frameId) : undefined;
+    if (frame) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.beginPath();
+      ctx.rect((frame.x + view.scrollX) * z, (frame.y + view.scrollY) * z, frame.width * z, frame.height * z);
+      ctx.clip();
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, -OFF * dpr, 0);
+    ctx.translate(x + w / 2, y + h / 2);
+    if (el.angle) ctx.rotate(el.angle);
+    ctx.translate(-w / 2, -h / 2);
+    drawShadow(ctx, dpr, kind, w, h, cornerRadius(el) * z, z);
+    ctx.restore();
+  }
+}
+
+export function PaperLayer({ api }: { api: ExcalidrawImperativeAPI | null }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    let frame = 0;
+    const draw = () => {
+      frame = 0;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const state: Pick<AppState, "scrollX" | "scrollY" | "zoom"> | null = api ? api.getAppState() : null;
+      const started = performance.now();
+      drawPaper(ctx, rect.width, rect.height, dpr, api ? api.getSceneElements() : [], {
+        scrollX: state?.scrollX ?? 0,
+        scrollY: state?.scrollY ?? 0,
+        zoom: state?.zoom.value ?? 1,
+      });
+      // Messwert für Tests/Diagnose: Dauer des letzten Zeichnens in ms
+      canvas.dataset.drawMs = (performance.now() - started).toFixed(2);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(draw);
+    };
+    const resize = new ResizeObserver(schedule);
+    resize.observe(canvas);
+    const unsubscribe = api?.onChange(schedule);
+    schedule();
+    return () => {
+      resize.disconnect();
+      unsubscribe?.();
+      cancelAnimationFrame(frame);
+    };
+  }, [api]);
+
+  return <canvas ref={ref} className="paper-layer" aria-hidden="true" />;
+}
