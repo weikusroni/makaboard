@@ -969,7 +969,14 @@ async function socketFor(context) {
         await blank();
         await e.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: -20000 - Math.random() * 5000, scrollY: -20000, zoom: { value: 1 } } }));
         await e.locator(".toolbar").getByRole("button", { name: "Lean-Werkzeuge" }).click();
-        leanItems = await e.evaluate(() => document.querySelectorAll(".lean-item").length);
+        leanItems = await e.evaluate(() => {
+          // alle Einträge müssen sichtbar im Fenster liegen (auch bei kleiner Fensterhöhe, siehe unten)
+          const inView = [...document.querySelectorAll(".lean-item")].filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top >= 0 && r.bottom <= window.innerHeight;
+          });
+          return inView.length;
+        });
         await e.getByRole("menuitem", { name: new RegExp(label) }).click();
         await sleep(1000);
         return e.evaluate(() => {
@@ -996,7 +1003,10 @@ async function socketFor(context) {
             fy: f.y,
           };
         }, frameId);
+      await e.setViewportSize({ width: 1280, height: 700 });
       const plsId = await insertLeanVia("Problemlösungsstory mit N5W-Baum");
+      await e.setViewportSize({ width: 1440, height: 900 });
+      await sleep(300);
       const pls = await leanInfo(plsId);
       check(
         leanItems === 7 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 25 && pls.texts.includes("Grund-\nursache?") && pls.texts.includes("4  Wirksamkeit prüfen und absichern"),
