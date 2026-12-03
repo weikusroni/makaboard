@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { uploadThumbnail } from "../api";
 import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/postit";
-import { POSTIT_DRAG_TYPE } from "./Dock";
+import { POSTIT_DRAG_TYPE } from "./Toolbar";
 import { cardAt, cardData, insertFiles, insertLink, type BoardContext, type CardData, type Point } from "./insert";
 import { parseHttpUrl } from "./kinds";
 

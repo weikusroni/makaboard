@@ -9,7 +9,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, attachmentUrl, canEdit, loginUrl, type BoardInfo } from "../api";
 import { useSession } from "../App";
 import { AttachmentViewer, canView, LinkDialog, MindmapDialog } from "../board/dialogs";
-import { Dock } from "../board/Dock";
+import { ConnectHandles } from "../board/ConnectHandles";
+import { Toolbar } from "../board/Toolbar";
 import { insertFiles, insertLink, type BoardContext, type CardData, type FileCardData, type Point, type Toast } from "../board/insert";
 import { isPowerBiEmbedUrl, parseHttpUrl, powerBiEmbed } from "../board/kinds";
 import { PresenceTags, ReactionLayer } from "../board/Overlays";
@@ -278,6 +279,7 @@ export default function BoardPage() {
         </Excalidraw>
 
         <PresenceTags api={excalidraw} />
+        {editable && <ConnectHandles api={excalidraw} />}
         <ReactionLayer api={collab.loaded ? excalidraw : null} wrapperRef={wrapperRef} meId={me.id} hoverAdd={!editable} onReact={collab.react} />
 
         <div className="board-title" role="navigation" aria-label="Board">
@@ -327,7 +329,8 @@ export default function BoardPage() {
         )}
 
         {editable && excalidraw && context && (
-          <Dock
+          <Toolbar
+            api={excalidraw}
             onPostit={(color) => insertPostit(excalidraw, color)}
             onMindmap={() => setDialog({ kind: "mindmap" })}
             onFiles={(files) => void insertFiles(context, files)}

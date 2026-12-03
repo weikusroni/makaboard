@@ -40,7 +40,7 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 > Lernziel: Daten aus der Zeichenfläche lesen (`api.getSceneElements()`).
 
 **6. Vorlage „Retrospektive“**
-> Prompt: „Ergänze im Dock einen Button ‚Vorlage‘, der drei Rahmen ‚Gut gelaufen‘, ‚Verbessern‘, ‚Maßnahmen‘ nebeneinander einfügt (convertToExcalidrawElements, type frame).“
+> Prompt: „Ergänze in der Werkzeugleiste (client/src/board/Toolbar.tsx) einen Button ‚Vorlage‘, der drei Rahmen ‚Gut gelaufen‘, ‚Verbessern‘, ‚Maßnahmen‘ nebeneinander einfügt (convertToExcalidrawElements, type frame).“
 
 ## Stufe 3 – mit Server (gemeinsam mit dem Entwickler)
 

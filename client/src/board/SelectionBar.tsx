@@ -4,13 +4,18 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { IconChild, IconDownload, IconExternal, IconOpen, IconPlus, IconSibling, IconTidy, IconTrash } from "../components/icons";
+import { isArrow, recolor, updateLinear } from "../tools/connect";
 import { addMindmapNode, relayoutSelectedMindmap } from "../tools/mindmap";
 import { isPostit, POSTIT_COLORS, recolorPostits } from "../tools/postit";
 import { isTableCell, tableCommand, tableIdOf, tableSelection } from "../tools/table";
 import { cardData, type CardData } from "./insert";
 import { canReact, myReactions, ReactionPicker } from "./Overlays";
 
-type Mode = "postit" | "mindmap" | "file" | "link" | "video" | "embed" | "table";
+type Mode = "postit" | "mindmap" | "file" | "link" | "video" | "embed" | "table" | "arrow" | "shape";
+
+const STROKES = ["#232427", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5"];
+const FILLS = ["#ffffff", "#fff3bf", "#d3f9d8", "#d0ebff", "#ffe3e3", "#e5dbff"];
+const PLAIN = new Set(["rectangle", "ellipse", "diamond", "text", "line", "freedraw"]);
 
 interface Bar {
   mode: Mode;
@@ -38,7 +43,9 @@ function computeBar(api: ExcalidrawImperativeAPI): Bar | null {
     const tb = (elements[0]!.customData as { tb?: string } | undefined)?.tb;
     if (tb === "mindmap") mode = "mindmap";
     else if (tb === "file" || tb === "link" || tb === "video" || tb === "embed") mode = tb;
+    else if (isArrow(elements[0])) mode = "arrow";
   }
+  if (!mode && elements.every((el) => PLAIN.has(el.type) && !(el.customData as { tb?: string } | undefined)?.tb)) mode = "shape";
   if (!mode) return null;
 
   // Bei Tabellen über der ganzen Tabelle, nicht über der Zelle – sonst verdeckt die Leiste die Zeile darüber
@@ -50,7 +57,8 @@ function computeBar(api: ExcalidrawImperativeAPI): Bar | null {
   const bottom = (maxY + s.scrollY) * z;
   const x = ((minX + maxX) / 2 + s.scrollX) * z;
   if (bottom < 0 || top > s.height || x < -40 || x > s.width + 40) return null;
-  const colors = new Set(elements.map((el) => el.backgroundColor));
+  const filled = (el: ExcalidrawElement) => el.type === "rectangle" || el.type === "ellipse" || el.type === "diamond";
+  const colors = new Set(elements.map((el) => (mode === "postit" || filled(el) ? el.backgroundColor : el.strokeColor)));
   return {
     mode,
     x: Math.max(160, Math.min(s.width - 160, x)),
@@ -132,6 +140,47 @@ export function SelectionBar({
           />
         ))}
       </div>
+    );
+  } else if (bar.mode === "arrow" || bar.mode === "shape") {
+    const el = element;
+    const fills = bar.mode === "shape" && el && (el.type === "rectangle" || el.type === "ellipse" || el.type === "diamond");
+    const palette = fills ? FILLS : STROKES;
+    const line = el as unknown as { points?: unknown[]; endArrowhead?: string | null; startArrowhead?: string | null; strokeStyle?: string };
+    content = (
+      <>
+        {bar.mode === "arrow" && el && (
+          <>
+            <BarButton onClick={() => updateLinear(api, el.id, (line.points?.length ?? 2) > 2 ? "straight" : "curve")} title="Zwischen geschwungen und gerade wechseln">
+              {(line.points?.length ?? 2) > 2 ? "Gerade" : "Bogen"}
+            </BarButton>
+            <BarButton onClick={() => updateLinear(api, el.id, "dashed")} title="Gestrichelt ein/aus">
+              {line.strokeStyle === "dashed" ? "Durchgezogen" : "Gestrichelt"}
+            </BarButton>
+            <BarButton onClick={() => updateLinear(api, el.id, "both")} title="Pfeilspitze an beiden Enden ein/aus">
+              {line.startArrowhead ? "→" : "↔"}
+            </BarButton>
+            <BarButton onClick={() => updateLinear(api, el.id, "head")} title="Pfeilspitze am Ende ein/aus">
+              {line.endArrowhead ? "Ohne Spitze" : "Mit Spitze"}
+            </BarButton>
+            <span className="bar-sep" />
+          </>
+        )}
+        <div className="bar-swatches" role="group" aria-label="Farbe">
+          {palette.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`bar-swatch${bar.color === c ? " active" : ""}`}
+              style={{ background: c }}
+              title="Farbe"
+              aria-label={`Farbe ${c}`}
+              aria-pressed={bar.color === c}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => recolor(api, bar.ids, c)}
+            />
+          ))}
+        </div>
+      </>
     );
   } else if (bar.mode === "mindmap") {
     content = (

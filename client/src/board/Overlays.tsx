@@ -56,7 +56,7 @@ export function collaboratorColor(socketId: string, id?: string): string {
 }
 
 /** Neu zeichnen, wenn sich Szene, Auswahl oder Ansicht ändern – höchstens einmal pro Bild. */
-function useViewTick(api: ExcalidrawImperativeAPI | null) {
+export function useViewTick(api: ExcalidrawImperativeAPI | null) {
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!api) return;

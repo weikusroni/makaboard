@@ -1886,3 +1886,173 @@ table.members select {
 .vsm-template:hover {
   background: var(--blue-tint);
 }
+
+/* ---------- Eine Werkzeugleiste links (wie Miro) ---------- */
+.board-canvas .App-toolbar,
+.board-canvas .App-toolbar-container,
+.board-canvas .App-menu__left,
+.board-canvas .HintViewer {
+  display: none !important;
+}
+.toolbar {
+  position: absolute;
+  z-index: 7;
+  left: 14px;
+  top: 50%;
+  translate: 0 -46%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+.tool-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    transform 0.1s ease-out;
+}
+.tool-btn:hover {
+  background: var(--surface-hover);
+}
+.tool-btn:active {
+  transform: scale(0.94);
+}
+.tool-btn.active {
+  background: var(--blue-tint);
+  color: var(--blue-dark);
+}
+.tool-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.tool-sep {
+  width: 26px;
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+.tool-slot {
+  position: relative;
+}
+.tool-more {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(135deg, transparent 50%, #9a978d 50%);
+  border-radius: 0 0 6px 0;
+  cursor: pointer;
+}
+.tool-postit {
+  width: 22px;
+  height: 22px;
+  border-radius: 2px;
+  box-shadow: 0 2px 3px rgba(35, 36, 39, 0.25);
+  rotate: -4deg;
+}
+.tool-flyout {
+  position: absolute;
+  z-index: 8;
+  left: calc(100% + 14px);
+  top: -6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  transform-origin: 0 20px;
+  animation: pop-in 0.14s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.tool-flyout.row {
+  display: flex;
+  gap: 2px;
+}
+.tool-flyout.swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 30px);
+  gap: 8px;
+  padding: 10px;
+}
+.tool-flyout.vsm-palette {
+  top: auto;
+  bottom: -120px;
+  translate: none;
+  transform-origin: 0 50%;
+}
+@media (max-height: 820px) {
+  .tool-btn {
+    width: 36px;
+    height: 34px;
+  }
+}
+
+/* ---------- Verbindungspunkte ---------- */
+.connect-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.connect-dot {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+.connect-dot span {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 6px;
+  border: 2px solid var(--blue);
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.1s ease-out;
+}
+.connect-dot:hover span {
+  transform: scale(1.35);
+  background: var(--blue);
+}
+.connect-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.connect-preview path {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.connect-preview circle {
+  fill: var(--blue);
+}
+.connect-preview rect {
+  fill: rgba(47, 73, 209, 0.06);
+  stroke: var(--blue);
+  stroke-width: 2;
+}

@@ -72,7 +72,7 @@ async function newUser(browser, login) {
 
 /** Post-it über das Dock (Farbauswahl) anlegen, Text tippen, Bearbeitung beenden. */
 async function addPostit(page, color, text) {
-  await page.locator(".dock").getByLabel("Post-it-Farbe wählen").click();
+  await page.locator(".toolbar").getByLabel("Post-it-Farbe wählen").click();
   await page.getByLabel(`Post-it ${color}`).click();
   await page.waitForSelector("textarea.excalidraw-wysiwyg", { timeout: 5000 });
   await page.keyboard.type(text);
@@ -201,7 +201,7 @@ async function socketFor(context) {
     });
     check(shadow.under > shadow.free + 12, "Post-it wirft einen Schatten aufs Papier", JSON.stringify(shadow));
 
-    await a.locator(".dock").getByRole("button", { name: "Mindmap", exact: true }).click();
+    await a.locator(".toolbar").getByRole("button", { name: "Mindmap aus Gliederung" }).click();
     await a.getByRole("button", { name: "Einfügen" }).click();
     // Beispiel: 13 Knoten (+13 Texte) und 12 Verbindungen = 38 Elemente, plus Post-it = 40
     check((await waitForCount(a, 40)) === 40, "Mindmap aus Gliederung eingefügt", `${await elementCount(a)} Elemente`);
@@ -322,7 +322,7 @@ async function socketFor(context) {
     await a.keyboard.press("Escape");
 
     // Links: YouTube über den Dialog (wird eingebettet), SharePoint-Link als Karte
-    await a.locator(".dock").getByRole("button", { name: "Link", exact: true }).click();
+    await a.locator(".toolbar").getByRole("button", { name: "Link, Video oder Power BI" }).click();
     await a.fill('input[placeholder^="https://"]', "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
     await a.getByRole("button", { name: "Einfügen" }).click();
     await a.waitForFunction(() => window.__tb.api.getSceneElements().some((e) => e.type === "embeddable"));
@@ -373,7 +373,7 @@ async function socketFor(context) {
     const c = otto.page;
     await openBoard(c, boardId);
     check((await waitForCount(c, 56)) === 56, "Otto sieht das Board", `${await elementCount(c)} Elemente`);
-    check((await c.locator(".dock").count()) === 0, "Otto hat keine Einfüge-Leiste");
+    check((await c.locator(".toolbar").count()) === 0, "Otto hat keine Werkzeugleiste");
     check(await c.getByText("Nur lesen").isVisible(), "Otto sieht Hinweis „Nur lesen“");
     const viewMode = await c.evaluate(() => window.__tb.api.getAppState().viewModeEnabled);
     check(viewMode === true, "Zeichenfläche für Otto im Lesemodus");
@@ -475,8 +475,8 @@ async function socketFor(context) {
     // 7) Rolle live ändern: Otto wird Bearbeiter
     const put = await a.request.put(`${APP}/api/rooms/${roomId}/members`, { data: { principal: "otto@example.com", role: "editor" }, headers: { Origin: APP } });
     check(put.ok(), "Rolle von Otto auf Bearbeiten geändert");
-    await c.waitForSelector(".dock", { timeout: 8000 }).catch(() => undefined);
-    check((await c.locator(".dock").count()) === 1, "Otto bekommt die Einfüge-Leiste ohne Neuladen");
+    await c.waitForSelector(".toolbar", { timeout: 8000 }).catch(() => undefined);
+    check((await c.locator(".toolbar").count()) === 1, "Otto bekommt die Werkzeugleiste ohne Neuladen");
 
     // 7b) Wer arbeitet woran: Auswahl und Schreiben der anderen sichtbar, Text erscheint live
     await b.evaluate(() => {
@@ -511,7 +511,7 @@ async function socketFor(context) {
           });
       });
     await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {} } }));
-    await a.locator(".dock").getByRole("button", { name: "Tabelle" }).click();
+    await a.locator(".toolbar").getByRole("button", { name: /^Tabelle/ }).click();
     await a.waitForSelector("textarea.excalidraw-wysiwyg", { timeout: 5000 });
     for (const text of ["Maßnahme", "Wer", "Bis", "Rüstzeit halbieren mit SMED-Workshop für das ganze Team", "Anna", "KW 51"]) {
       await a.keyboard.type(text);
@@ -551,10 +551,10 @@ async function socketFor(context) {
 
     // 7c2) Wertstromanalyse: Gerüst und einzelnes Symbol über das Dock
     await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {} } }));
-    await a.locator(".dock").getByRole("button", { name: "Wertstrom" }).click();
+    await a.locator(".toolbar").getByRole("button", { name: "Wertstromanalyse" }).click();
     await a.getByRole("menuitem", { name: "Gerüst Ist-Wertstrom einfügen" }).click();
     await sleep(600);
-    await a.locator(".dock").getByRole("button", { name: "Wertstrom" }).click();
+    await a.locator(".toolbar").getByRole("button", { name: "Wertstromanalyse" }).click();
     await a.getByRole("menuitem", { name: "Kaizen-Blitz" }).click();
     await sleep(600);
     const vsm = await a.evaluate(() => {
@@ -564,9 +564,27 @@ async function socketFor(context) {
     check(vsm.n > 40 && /control/.test(vsm.kinds) && /inventory/.test(vsm.kinds) && /kaizen/.test(vsm.kinds) && /timeline/.test(vsm.kinds), "Wertstrom-Gerüst und Kaizen-Blitz eingefügt (je Symbol eine Gruppe)", JSON.stringify(vsm));
     check((await waitForCount(b, await elementCount(a))) === (await elementCount(a)), "Anna sieht den Wertstrom live");
 
+    // 7c3) Verbinden wie in Miro: Punkt am Post-it ziehen/klicken → neues Post-it mit geschwungenem, gebundenem Pfeil
+    await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {} } }));
+    await addPostit(a, "Gelb", "Start");
+    await sleep(300);
+    const dotCount = await a.locator(".connect-dot").count();
+    await a.locator(".connect-dot").nth(1).click();
+    await a.waitForSelector("textarea.excalidraw-wysiwyg", { timeout: 5000 });
+    await a.keyboard.type("Folgeschritt");
+    await a.keyboard.press("Escape");
+    await sleep(500);
+    const link = await a.evaluate(() => {
+      const els = window.__tb.api.getSceneElements();
+      const arrow = els.filter((e) => e.type === "arrow").pop();
+      const ids = new Set(els.filter((e) => e.customData && e.customData.tb === "postit").map((e) => e.id));
+      return arrow && { bound: ids.has(arrow.startBinding?.elementId) && ids.has(arrow.endBinding?.elementId), curved: !!arrow.roundness && arrow.points.length === 3 };
+    });
+    check(dotCount === 4 && !!link && link.bound && link.curved, "Verbindungspunkte: neues Post-it mit geschwungenem, gebundenem Pfeil", JSON.stringify({ dotCount, link }));
+
     // 7d) Power BI: Berichts-Link aus dem Browser wird zum eingebetteten Bericht
     await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {} } }));
-    await a.locator(".dock").getByRole("button", { name: "Link" }).click();
+    await a.locator(".toolbar").getByRole("button", { name: "Link, Video oder Power BI" }).click();
     await a.fill('input[placeholder^="https://"]', "https://app.powerbi.com/groups/me/reports/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b/ReportSection3?ctid=72f988bf-86f1-41af-91ab-2d7cd011db47&experience=power-bi");
     check(/Power-BI-Bericht/.test(await a.locator(".modal .hint").innerText()), "Link-Dialog erkennt den Power-BI-Bericht");
     await a.getByRole("button", { name: "Einfügen" }).click();
@@ -599,7 +617,7 @@ async function socketFor(context) {
     check((await d.locator(".board-card-title").allInnerTexts()).includes("Workshop Linie 3"), "Berta findet das Board unter „Mit mir geteilt“");
     check((await d.request.get(`${APP}/api/rooms/${roomId}`)).status() === 404, "Berta sieht den Raum nicht – nur das geteilte Board");
     await openBoard(d, boardId);
-    check((await d.getByText("Nur lesen").isVisible()) && (await d.locator(".dock").count()) === 0, "Berta kann nur lesen");
+    check((await d.getByText("Nur lesen").isVisible()) && (await d.locator(".toolbar").count()) === 0, "Berta kann nur lesen");
     check((await d.locator(".board-title-room").innerText()) === "Mit mir geteilt", "Zurück-Link führt Berta zu „Mit mir geteilt“");
 
     // 7f) Reaktionen: Berta (nur Lesen) reagiert auf ein Post-it, Markus sieht es und reagiert mit
@@ -634,8 +652,8 @@ async function socketFor(context) {
 
     // 7g) Rechte live: Berta darf bearbeiten, dann wird die Freigabe entzogen
     await a.request.put(`${APP}/api/boards/${boardId}/members`, { data: { principal: "berta@example.com", role: "editor" }, headers: { Origin: APP } });
-    await d.waitForSelector(".dock", { timeout: 8000 }).catch(() => undefined);
-    check((await d.locator(".dock").count()) === 1, "Berta darf nach der Freigabe sofort mitarbeiten");
+    await d.waitForSelector(".toolbar", { timeout: 8000 }).catch(() => undefined);
+    check((await d.locator(".toolbar").count()) === 1, "Berta darf nach der Freigabe sofort mitarbeiten");
     await a.request.delete(`${APP}/api/boards/${boardId}/members/${encodeURIComponent("berta@example.com")}`, { headers: { Origin: APP } });
     const kicked = await d.waitForSelector(".overlay .card h2", { timeout: 8000 }).then(() => true).catch(() => false);
     check(kicked, "Freigabe entzogen – Berta verliert den Zugriff sofort");

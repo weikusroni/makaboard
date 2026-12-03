@@ -161,3 +161,65 @@ export const IconValueStream = (p: P) => (
     <path d="M3 20h18" />
   </Icon>
 );
+
+export const IconCursor = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 3l14 8-6 2-3 6z" />
+  </Icon>
+);
+export const IconHand = (p: P) => (
+  <Icon {...p}>
+    <path d="M8 13V5.5a1.5 1.5 0 013 0V11m0-1V4.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-1a6 6 0 01-5-2.7L3.6 14a1.5 1.5 0 012.5-1.6L8 15" />
+  </Icon>
+);
+export const IconText = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 6V4h14v2M12 4v16M9 20h6" />
+  </Icon>
+);
+export const IconShapes = (p: P) => (
+  <Icon {...p}>
+    <rect x="3.5" y="10" width="10" height="10" rx="1.5" />
+    <circle cx="15.5" cy="8.5" r="5" />
+  </Icon>
+);
+export const IconRect = (p: P) => (
+  <Icon {...p}>
+    <rect x="4" y="5" width="16" height="14" rx="2" />
+  </Icon>
+);
+export const IconEllipse = (p: P) => (
+  <Icon {...p}>
+    <ellipse cx="12" cy="12" rx="8.5" ry="7" />
+  </Icon>
+);
+export const IconDiamond = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 3l9 9-9 9-9-9z" />
+  </Icon>
+);
+export const IconArrowTool = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 19C9 9 14 15 19 5M14 5h5v5" />
+  </Icon>
+);
+export const IconLine = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 19L19 5" />
+  </Icon>
+);
+export const IconPen = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 20l4-1 11-11-3-3L5 16zM14 7l3 3" />
+  </Icon>
+);
+export const IconFrame = (p: P) => (
+  <Icon {...p}>
+    <path d="M7 3v18M17 3v18M3 7h18M3 17h18" />
+  </Icon>
+);
+export const IconEraser = (p: P) => (
+  <Icon {...p}>
+    <path d="M8 20h12M5.5 15.5l9-9a2 2 0 012.8 0l1.2 1.2a2 2 0 010 2.8L11 18H8z" />
+  </Icon>
+);
