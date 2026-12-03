@@ -18,12 +18,14 @@ import { buildTable } from "./table";
 type El = ExcalidrawElement;
 type Skeleton = Parameters<typeof convertToExcalidrawElements>[0] extends readonly (infer T)[] | null | undefined ? T : never;
 
-export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "n5w" | "ishikawa";
+export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "makigami" | "prozesslandkarte" | "n5w" | "ishikawa";
 
 export const LEAN_ITEMS: { kind: LeanKind; label: string; hint: string }[] = [
   { kind: "pls-n5w", label: "Problemlösungsstory mit N5W-Baum", hint: "4 Felder, Ursachen mit Warum-Fragen" },
   { kind: "pls-ishikawa", label: "Problemlösungsstory mit Ishikawa", hint: "4 Felder, Ursachen mit 6M-Fischgräte" },
   { kind: "kata", label: "Kata-Storyboard", hint: "Ziel, Ist, Hindernisse, Experimente, Coaching-Fragen" },
+  { kind: "makigami", label: "Makigami", hint: "Schwimmbahnen je Stelle, Zeiten, Probleme, Ideen" },
+  { kind: "prozesslandkarte", label: "Prozesslandkarte", hint: "Führungs-, Kern- und Unterstützungsprozesse" },
   { kind: "n5w", label: "N5W-Baum", hint: "einzeln" },
   { kind: "ishikawa", label: "Ishikawa-Diagramm", hint: "einzeln" },
 ];
@@ -38,11 +40,13 @@ const CAUSE = "#fff3bf";
 const CARD = "#fff9db";
 const FONT = FONT_FAMILY.Nunito;
 
+type LinkStyle = "branch" | "straight" | "curve";
+
 /** Sammelt Baupläne; gesperrt = Hintergrund der Vorlage. */
 class Builder {
   readonly skeletons: Skeleton[] = [];
   readonly locked = new Set<string>();
-  readonly links: [string, string][] = [];
+  readonly links: [string, string, LinkStyle][] = [];
 
   private add(s: Record<string, unknown>, locked: boolean): string {
     const id = randomId();
@@ -100,8 +104,8 @@ class Builder {
     return this.add({ type: "line", x, y, points: [[0, 0], [dx, dy]], strokeColor: INK, strokeWidth: width, roundness: null }, true);
   }
 
-  link(from: string, to: string) {
-    this.links.push([from, to]);
+  link(from: string, to: string, style: LinkStyle = "branch") {
+    this.links.push([from, to, style]);
   }
 }
 
@@ -289,6 +293,122 @@ function kata(): Layout {
   };
 }
 
+/** Makigami: Schwimmbahnen je Stelle, darunter Zeiten, Probleme, Ideen und Kennzahlen. */
+function makigami(): Layout {
+  const W = 2400;
+  const HH = 110;
+  const NOTE = 70;
+  const LANE = 170;
+  const LANES = ["Kunde", "Stelle 2", "Stelle 3", "Stelle 4"];
+  const ROWS: [string, string][] = [
+    ["Bearbeitungszeit", "je Schritt, z. B. „5 min“"],
+    ["Liege- / Wartezeit", "zwischen den Schritten"],
+    ["Probleme", "rote Post-its unter den Schritt"],
+    ["Ideen", "grüne Post-its"],
+  ];
+  const ROW = 110;
+  const KPI = 150;
+  const LW = 220;
+  return {
+    name: "Makigami",
+    width: W,
+    height: HH + NOTE + LANES.length * LANE + ROWS.length * ROW + KPI,
+    build: (b, x, y) => {
+      header(b, x, y, "Makigami", [["Prozess", 760, "Prozess eintragen"], ["Bereich", 400, "Bereich"], ["Team", 400, "Namen"], ["Datum", 280, "TT.MM.JJJJ"]]);
+      let yy = y + HH;
+      b.field(x, yy, W, NOTE, { bg: HEAD });
+      b.text(
+        x + 20,
+        yy + 14,
+        "Ablauf von links nach rechts: jeden Schritt als Kästchen in die Bahn der Stelle, die ihn ausführt, und mit Pfeilen verbinden (Punkt am Kästchen ziehen).\nDarunter je Schritt Zeiten, Probleme und Ideen. Bahnen umbenennen: Namen anklicken und lostippen.",
+        { size: 15, color: MUTED },
+      );
+      yy += NOTE;
+      const lanes: number[] = [];
+      for (const name of LANES) {
+        b.field(x, yy, LW, LANE, { bg: HEAD });
+        b.text(x + 18, yy + LANE / 2 - 14, name, { size: 20, locked: false });
+        b.field(x + LW, yy, W - LW, LANE);
+        lanes.push(yy);
+        yy += LANE;
+      }
+      for (const [label, hint] of ROWS) {
+        b.field(x, yy, LW, ROW, { bg: HEAD });
+        b.text(x + 18, yy + 16, label, { size: 17 });
+        b.text(x + 18, yy + 44, hint, { size: 13, color: MUTED });
+        b.field(x + LW, yy, W - LW, ROW, { dashed: true });
+        yy += ROW;
+      }
+      b.field(x, yy, W, KPI, { bg: HEAD });
+      b.text(x + 20, yy + 14, "Kennzahlen", { size: 20 });
+      const kpis = ["Durchlaufzeit gesamt", "Bearbeitungszeit gesamt", "Anteil Wertschöpfung", "Übergaben zwischen Stellen", "Medienbrüche / Systeme"];
+      const kw = (W - 40 - (kpis.length - 1) * 16) / kpis.length;
+      kpis.forEach((k, i) => {
+        const kx = x + 20 + i * (kw + 16);
+        b.field(kx, yy + 52, kw, KPI - 70, { dashed: true });
+        b.text(kx + 12, yy + 60, k, { size: 14, color: MUTED });
+      });
+      // Beispiel: zwei verbundene Schritte zeigen, wie es geht
+      const bw = 190;
+      const bh = 80;
+      const s1 = b.box(x + LW + 60, lanes[0]! + LANE / 2 - bh / 2, bw, bh, "Auftrag\nerteilen", CARD);
+      const s2 = b.box(x + LW + 340, lanes[1]! + LANE / 2 - bh / 2, bw, bh, "Prozessschritt", CARD);
+      b.link(s1, s2, "curve");
+      return [];
+    },
+  };
+}
+
+/** Prozesslandkarte: Führungs-, Kern- und Unterstützungsprozesse zwischen Kundenanforderung und Kundenzufriedenheit. */
+function prozesslandkarte(): Layout {
+  const W = 2400;
+  const HH = 110;
+  const BAND = 280;
+  const CORE = 380;
+  const CW = 240;
+  return {
+    name: "Prozesslandkarte",
+    width: W,
+    height: HH + 2 * BAND + CORE,
+    build: (b, x, y) => {
+      header(b, x, y, "Prozesslandkarte", [["Bereich / Unternehmen", 900, "Bereich eintragen"], ["Verantwortlich", 400, "Name"], ["Stand", 540, "TT.MM.JJJJ"]]);
+      const top = y + HH;
+      const total = 2 * BAND + CORE;
+      // Kunde links und rechts über die ganze Höhe
+      for (const [cx, title, sub] of [
+        [x, "Kunde", "Anforderungen"],
+        [x + W - CW, "Kunde", "Zufriedenheit"],
+      ] as [number, string, string][]) {
+        b.field(cx, top, CW, total, { bg: HEAD });
+        b.text(cx + 24, top + total / 2 - 40, title, { size: 28 });
+        b.text(cx + 24, top + total / 2 + 4, sub, { size: 18, color: MUTED });
+      }
+      const mx = x + CW;
+      const mw = W - 2 * CW;
+      const boxes = (yTop: number, h: number, names: string[], fill: string, linked: boolean) => {
+        const gap = linked ? 56 : 28;
+        const bw = Math.min(280, (mw - 48 - gap * (names.length - 1)) / names.length);
+        const bh = linked ? 110 : 90;
+        const start = mx + (mw - (bw * names.length + gap * (names.length - 1))) / 2;
+        const by = yTop + (h - bh) / 2 + 20;
+        let prev: string | null = null;
+        names.forEach((n, i) => {
+          const id = b.box(start + i * (bw + gap), by, bw, bh, n, fill);
+          if (linked && prev) b.link(prev, id, "straight");
+          prev = id;
+        });
+      };
+      b.section(mx, top, mw, BAND, "Führungsprozesse", "Steuern und ausrichten: Ziele, Strategie, Bewertung");
+      boxes(top, BAND, ["Strategie und Ziele", "Kennzahlen und Bewertung", "Verbesserung (KVP)"], "#e7f5ff", false);
+      b.section(mx, top + BAND, mw, CORE, "Kernprozesse", "Wertschöpfung für den Kunden – von der Anforderung bis zur Lieferung. Kästchen anklicken und lostippen, neue über den Punkt am Kästchen.");
+      boxes(top + BAND, CORE, ["Anfrage und Angebot", "Planung", "Beschaffung", "Herstellung", "Auslieferung"], CAUSE, true);
+      b.section(mx, top + BAND + CORE, mw, BAND, "Unterstützungsprozesse", "Ermöglichen die Kernprozesse");
+      boxes(top + BAND + CORE, BAND, ["Personal", "Einkauf", "Instandhaltung", "IT", "Qualität"], "#ebfbee", false);
+      return [];
+    },
+  };
+}
+
 function single(kind: "n5w" | "ishikawa"): Layout {
   return {
     name: kind === "n5w" ? "N5W-Baum" : "Ishikawa-Diagramm",
@@ -310,6 +430,10 @@ function layoutOf(kind: LeanKind): Layout {
       return pls("ishikawa");
     case "kata":
       return kata();
+    case "makigami":
+      return makigami();
+    case "prozesslandkarte":
+      return prozesslandkarte();
     default:
       return single(kind);
   }
@@ -345,8 +469,8 @@ export function buildLean(kind: LeanKind, x: number, y: number, existing: readon
 
   // Verbinder im N5W-Baum
   const byId = new Map<string, El>([...existing, ...elements].map((el) => [el.id, el]));
-  for (const [from, to] of b.links) {
-    const arrow = buildConnector(byId, from, to, { s: [1, 0.5], e: [0, 0.5], style: "branch", head: false });
+  for (const [from, to, style] of b.links) {
+    const arrow = buildConnector(byId, from, to, { s: [1, 0.5], e: [0, 0.5], style, head: style !== "branch" });
     if (!arrow) continue;
     const tagged = tag(arrow, false);
     elements = [...linkEnds(elements, tagged), tagged];

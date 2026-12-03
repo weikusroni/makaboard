@@ -19,7 +19,7 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 | Verbinden | Ausgewähltes Post-it oder Form zeigt **vier Punkte**: auf ein anderes Element ziehen = Pfeil; über dem Ziel erscheinen **Fangpunkte** (Seitenmitten und Ecken), der Pfeil rastet am nächsten ein. Auch mit dem Pfeil-Werkzeug. Der Pfeil bleibt an seinem Punkt, wenn Formen wandern; ein verschobener Mittelpunkt (Biegung) bleibt erhalten. Ins Leere ziehen oder klicken = neues Post-it bzw. gleiche Form gleich verbunden. Pfeil anklicken → Bogen/Gerade, gestrichelt, Spitzen, Farbe, Beschriftung (lostippen) |
 | Post-its | Werkzeugleiste: „Post-it“ anklicken und lostippen oder aufs Board ziehen; 8 Farben, Handschrift, leicht angehobene Ecken. Ausgewählte Post-its lassen sich über die Leiste darüber umfärben |
 | Tabellen | „Tabelle“ in der Werkzeugleiste: Doppelklick oder Lostippen bearbeitet eine Zelle, **Tab** springt weiter (am Ende entsteht eine neue Zeile), Pfeiltasten wechseln die Zelle. Zeilen und Spalten über die Leiste einfügen/löschen. Aus Excel kopierte Zellen mit **Strg + V** einfügen → fertige Tabelle |
-| Lean-Vorlagen | „Lean-Werkzeuge“ in der Werkzeugleiste: **Problemlösungsstory** (4 Felder: Problem, Ursachen, Maßnahmen-Tabelle, Wirksamkeit) wahlweise mit **N5W-Baum** oder **Ishikawa** (6 M), **Kata-Storyboard** (Herausforderung, Ziel- und Ist-Zustand, Hindernisse, Coaching-Fragen, Experimente-Tabelle), N5W-Baum und Ishikawa auch einzeln. Felder, Überschriften und Gräten sind gesperrt – Post-its darauf kleben, ohne dass etwas verrutscht. Verschoben und gelöscht wird die Vorlage über den Rahmen (Namen anklicken); Kopffelder und Kästchen anklicken und lostippen |
+| Lean-Vorlagen | „Lean-Werkzeuge“ in der Werkzeugleiste: **Problemlösungsstory** (4 Felder: Problem, Ursachen, Maßnahmen-Tabelle, Wirksamkeit) wahlweise mit **N5W-Baum** oder **Ishikawa** (6 M), **Kata-Storyboard** (Herausforderung, Ziel- und Ist-Zustand, Hindernisse, Coaching-Fragen, Experimente-Tabelle), **Makigami** (Bahnen je Stelle, Zeiten, Probleme, Ideen, Kennzahlen), **Prozesslandkarte** (Führungs-, Kern- und Unterstützungsprozesse zwischen Kundenanforderung und -zufriedenheit), N5W-Baum und Ishikawa auch einzeln. Felder, Überschriften und Gräten sind gesperrt – Post-its darauf kleben, ohne dass etwas verrutscht. Verschoben und gelöscht wird die Vorlage über den Rahmen (Namen anklicken); Kopffelder und Kästchen anklicken und lostippen |
 | Wertstromanalyse | „Wertstrom“ in der Werkzeugleiste: alle üblichen Symbole (Prozess, Datenkasten, Lieferant/Kunde, Bestand, Push-Pfeil, Supermarkt, Pull, FIFO, Puffer, LKW, Produktionssteuerung, Info manuell/elektronisch, Produktions-/Entnahme-/Signalkanban, Kanban-Posten, Kanban im Los, Nivellierung, Go & See, Kaizen-Blitz, Mitarbeiter, Zeitlinie) oder ein fertiges Gerüst für den Ist-Wertstrom. Das Menü zeigt jedes Symbol als Vorschau; anklicken oder aufs Board ziehen. Jedes Symbol ist eine Gruppe – Doppelklick ändert die Beschriftung |
 | Reaktionen | 👍 ❤️ 😂 😮 🎉 👀 ✅ ❓ 👎 🔥 an Post-its und Karten, z. B. als Lesebestätigung. Auch mit Leserechten möglich; Klick auf eine Reaktion = mitreagieren, Namen im Tooltip |
 | Wer arbeitet woran | Mauszeiger mit Namen, farbiger Rahmen um das, was andere gerade ausgewählt haben, mit Namensschild (Vorname, beim Schreiben mit Stift). Text erscheint schon während des Tippens |
@@ -38,7 +38,7 @@ Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Col
 
 ### Neu in 0.4.0 – Lean-Werkzeugkasten, Teil 1
 
-- **Problemlösungsstory** mit N5W-Baum oder Ishikawa, **Kata-Storyboard**, N5W-Baum und Ishikawa einzeln
+- **Problemlösungsstory** mit N5W-Baum oder Ishikawa, **Kata-Storyboard**, **Makigami**, **Prozesslandkarte**, N5W-Baum und Ishikawa einzeln
 - Vorlagen als Raster aus gesperrten Feldern in einem Rahmen: Inhalt bleibt beim Verschieben zusammen, Löschen und Rückgängig betreffen die ganze Vorlage
 
 ### Neu in 0.3.1
@@ -228,7 +228,7 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata), geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-(112 Prüfungen). Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
+(114 Prüfungen). Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 
 ## Lizenzen
 

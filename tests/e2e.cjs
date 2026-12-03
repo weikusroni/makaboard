@@ -999,7 +999,7 @@ async function socketFor(context) {
       const plsId = await insertLeanVia("Problemlösungsstory mit N5W-Baum");
       const pls = await leanInfo(plsId);
       check(
-        leanItems === 5 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 25 && pls.texts.includes("Grund-\nursache?") && pls.texts.includes("4  Wirksamkeit prüfen und absichern"),
+        leanItems === 7 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 25 && pls.texts.includes("Grund-\nursache?") && pls.texts.includes("4  Wirksamkeit prüfen und absichern"),
         "Problemlösungsstory mit N5W-Baum: Rahmen, gesperrte Felder, verbundener Warum-Baum, Maßnahmen-Tabelle",
         JSON.stringify({ leanItems, ...pls, texts: pls.texts.length, rel: undefined }),
       );
@@ -1051,6 +1051,20 @@ async function socketFor(context) {
         kt.name === "Kata-Storyboard" && kt.cells === 25 && ["Herausforderung", "Zielzustand", "Ist-Zustand", "Hindernisse", "Experimente (PDCA)"].every((t) => kt.texts.includes(t)) && kt.texts.some((t) => t.startsWith("Coaching-Fragen")),
         "Kata-Storyboard: Herausforderung, Ziel, Ist, Hindernisse, Coaching-Fragen, Experimente-Tabelle",
         JSON.stringify({ cells: kt.cells, texts: kt.texts.length }),
+      );
+      const makId = await insertLeanVia("Makigami");
+      const mak = await leanInfo(makId);
+      check(
+        mak.name === "Makigami" && mak.links === 1 && ["Kunde", "Stelle 2", "Stelle 3", "Stelle 4", "Bearbeitungszeit", "Probleme", "Ideen", "Kennzahlen"].every((t) => mak.texts.includes(t)),
+        "Makigami: vier umbenennbare Bahnen, Zeiten, Probleme, Ideen, Kennzahlen und ein verbundenes Beispiel",
+        JSON.stringify({ links: mak.links, texts: mak.texts.length }),
+      );
+      const plkId = await insertLeanVia("Prozesslandkarte");
+      const plk = await leanInfo(plkId);
+      check(
+        plk.name === "Prozesslandkarte" && plk.links === 4 && ["Führungsprozesse", "Kernprozesse", "Unterstützungsprozesse", "Anforderungen", "Zufriedenheit", "Herstellung"].every((t) => plk.texts.includes(t)),
+        "Prozesslandkarte: Führungs-, Kern- (verbunden) und Unterstützungsprozesse zwischen Kunde und Kunde",
+        JSON.stringify({ links: plk.links, texts: plk.texts.length }),
       );
       }
 

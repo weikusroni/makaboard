@@ -18,7 +18,7 @@ Deutsch: [README.de.md](README.de.md)
 - **Pens**: felt pen, pencil and highlighter in three sizes with their own colours
 - **Tables like in Miro**: double-click or just start typing in a cell, Tab to the next one (a new row appears at the end), arrow keys between cells, rows/columns from the toolbar, paste a range from Excel to get a table
 - **Miro-style connectors**: one toolbar on the left, connection dots on sticky notes and shapes – drag to connect; snap points (side midpoints and corners) appear on the target and on any arrow you draw. Arrows stay docked at their point and keep a bend you give them when you move things; drop in empty space to create the next note or shape
-- **Lean templates**: problem-solving story (4 quadrants) with a 5-Why tree or an Ishikawa (6M) fishbone, Kata storyboard with coaching questions and PDCA log – fields are locked so sticky notes can go on top, the template moves with its frame
+- **Lean templates**: problem-solving story (4 quadrants) with a 5-Why tree or an Ishikawa (6M) fishbone, Kata storyboard with coaching questions and PDCA log, Makigami (swimlanes per role with times, problems, ideas, KPIs), process landscape (management, core and support processes between customer requirement and satisfaction) – fields are locked so sticky notes can go on top, the template moves with its frame
 - **Value stream mapping**: all common VSM symbols (process, data box, inventory, push/pull, supermarket, FIFO, kanbans, heijunka, kaizen burst, timeline …) with previews in the menu, drag them onto the board, and a ready-made current-state skeleton
 - **See who is working on what**: live cursors with names, coloured outlines and name tags on what others have selected (with a pencil while they type), text appears as they type
 - **Reactions** 👍 ❤️ 😂 😮 🎉 👀 ✅ ❓ 👎 🔥 on sticky notes and cards – also for read-only users, e.g. as a read receipt
@@ -58,7 +58,7 @@ npm run dev:client   # http://localhost:5173
 npm run build
 ```
 
-End-to-end tests: 112 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md.
+End-to-end tests: 114 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md.
 The repository ships an agent skill in `.claude/skills/` (Emil Kowalski's `apple-design`, MIT) that Claude Code and GitHub Copilot pick up automatically.
 
 Stack: Node.js 22, Express 5, Socket.IO, openid-client, PostgreSQL, React 19, Vite, Excalidraw 0.18, pdf.js.
@@ -67,7 +67,7 @@ Stack: Node.js 22, Express 5, Socket.IO, openid-client, PostgreSQL, React 19, Vi
 
 The idea is a whiteboard for **lean teams** on the shop floor, not just another Miro copy:
 
-1. **Lean toolkit** (value stream mapping, problem-solving story, 5-Why tree, Ishikawa and Kata storyboard are in) – next: SIPOC, Makigami, process map, A1/B1 print
+1. **Lean toolkit** (value stream mapping, problem-solving story, 5-Why tree, Ishikawa, Kata storyboard, Makigami and process landscape are in) – next: SIPOC, A1/B1 print
 2. **AI assistant (optional)** – any OpenAI-compatible endpoint (Open WebUI, Ollama, Azure): review a problem-solving story, rephrase text
 3. **Problem database** – problem-solving stories stored as structured data with embeddings (pgvector): "have we had this before?"
 4. **Actions to tasks** – export, then one connector (Planner or Jira)
