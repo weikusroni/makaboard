@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -z "${CODESPACE_NAME:-}" ]; then echo "Nur für GitHub Codespaces gedacht." >&2; exit 1; fi
 URL="https://${CODESPACE_NAME}-3000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}"
+grep -q "^ALLOWED_ORIGINS=" .env 2>/dev/null || { [ -f .env ] && echo "ALLOWED_ORIGINS=http://localhost:3000" >> .env; }
 if [ ! -f .env ]; then
   cat > .env <<ENV
 AUTH_MODE=dev
@@ -12,6 +13,7 @@ APP_BASE_URL=${URL}
 APP_NAME=MakaBoard
 SESSION_SECRET=$(openssl rand -hex 32)
 POSTGRES_PASSWORD=$(openssl rand -hex 12)
+ALLOWED_ORIGINS=http://localhost:3000
 ENV
 fi
 docker compose up -d --build

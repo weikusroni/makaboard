@@ -22,6 +22,8 @@ const schema = z
     OIDC_ALLOW_INSECURE: z.string().optional(),
     ADMIN_USERS: z.string().default(""),
     TRUST_PROXY: z.string().optional(),
+    /** Weitere erlaubte Browser-Herkünfte, kommagetrennt (z. B. hinter Proxies, die den Origin umschreiben) */
+    ALLOWED_ORIGINS: z.string().optional(),
     MAX_FILE_MB: z.coerce.number().positive().default(10),
     MAX_ATTACHMENT_MB: z.coerce.number().positive().max(500).default(25),
   })
@@ -61,6 +63,7 @@ export const config = {
   sessionSecret: env.SESSION_SECRET,
   sessionMaxAgeMs: env.SESSION_MAX_AGE_HOURS * 60 * 60 * 1000,
   secureCookies,
+  allowedOrigins: [new URL(baseUrl).origin, ...(env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim().replace(/\/+$/, "")).filter(Boolean)],
   trustProxy: trustProxySetting(),
   authMode: env.AUTH_MODE,
   oidc: {

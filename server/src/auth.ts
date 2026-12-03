@@ -264,8 +264,8 @@ export function requireUser(req: Request, res: Response, next: NextFunction) {
 export function sameOriginOnly(req: Request, res: Response, next: NextFunction) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
   const origin = req.get("origin");
-  const expected = new URL(config.baseUrl).origin;
-  if (origin && origin !== expected) {
+  if (origin && !config.allowedOrigins.includes(origin)) {
+    log.warn(`Anfrage von fremder Herkunft abgelehnt: ${origin} (erlaubt: ${config.allowedOrigins.join(", ")}; ggf. ALLOWED_ORIGINS setzen)`);
     res.status(403).json({ error: "Anfrage von fremder Herkunft abgelehnt" });
     return;
   }

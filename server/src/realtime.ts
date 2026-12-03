@@ -429,7 +429,6 @@ function onConnection(socket: BoardSocket) {
 }
 
 export function setupRealtime(httpServer: HttpServer) {
-  const expectedOrigin = new URL(config.baseUrl).origin;
   io = new Server(httpServer, {
     serveClient: false,
     maxHttpBufferSize: Math.ceil(config.maxFileBytes * 1.4) + 1_000_000,
@@ -437,7 +436,7 @@ export function setupRealtime(httpServer: HttpServer) {
     pingTimeout: 20_000,
     allowRequest: (req, callback) => {
       const origin = req.headers.origin;
-      callback(null, !origin || origin === expectedOrigin);
+      callback(null, !origin || config.allowedOrigins.includes(origin));
     },
   });
 
