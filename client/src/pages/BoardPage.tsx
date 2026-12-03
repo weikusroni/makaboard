@@ -26,6 +26,7 @@ import { addMindmapNode, insertMindmap, parseOutline } from "../tools/mindmap";
 import { boardFontsReady } from "../tools/fonts";
 import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/postit";
 import { insertTable, isTableCell, parseTsv, tableIdOf } from "../tools/table";
+import { insertVsmSymbol, insertVsmTemplate } from "../tools/vsm";
 
 const STATUS_TEXT: Record<CollabStatus, string> = {
   connecting: "Verbinde …",
@@ -332,6 +333,10 @@ export default function BoardPage() {
             onFiles={(files) => void insertFiles(context, files)}
             onLink={() => setDialog({ kind: "link" })}
             onTable={() => void addTable()}
+            onVsm={(kind) => {
+              if (!excalidraw) return;
+              void (kind === "template" ? insertVsmTemplate(excalidraw) : insertVsmSymbol(excalidraw, kind));
+            }}
           />
         )}
 

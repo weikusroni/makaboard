@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-import { IconChevronDown, IconLink, IconMindmap, IconPaperclip, IconTable } from "../components/icons";
+import { IconChevronDown, IconLink, IconMindmap, IconPaperclip, IconTable, IconValueStream } from "../components/icons";
+import { VSM_GROUPS, type VsmKind } from "../tools/vsm";
 import { lastPostitColor, POSTIT_COLORS } from "../tools/postit";
 
 export const POSTIT_DRAG_TYPE = "application/x-makaboard-postit";
@@ -21,13 +22,30 @@ interface DockProps {
   onFiles: (files: File[]) => void;
   onLink: () => void;
   onTable: () => void;
+  onVsm: (kind: VsmKind | "template") => void;
 }
 
 /** Einfüge-Leiste unten in der Mitte. Post-its lassen sich auch direkt aufs Board ziehen. */
-export function Dock({ onPostit, onMindmap, onFiles, onLink, onTable }: DockProps) {
+export function Dock({ onPostit, onMindmap, onFiles, onLink, onTable, onVsm }: DockProps) {
   const [color, setColor] = useState(lastPostitColor);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [vsmOpen, setVsmOpen] = useState(false);
+  const vsmRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!vsmOpen) return;
+    const close = (e: PointerEvent) => {
+      if (!vsmRef.current?.contains(e.target as Node)) setVsmOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setVsmOpen(false);
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [vsmOpen]);
   const postitRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -102,6 +120,45 @@ export function Dock({ onPostit, onMindmap, onFiles, onLink, onTable }: DockProp
         <IconTable size={24} />
         <span className="dock-label">Tabelle</span>
       </button>
+      <div className="dock-vsm" ref={vsmRef}>
+        <button type="button" className="dock-btn" aria-expanded={vsmOpen} onClick={() => setVsmOpen((o) => !o)} title="Wertstromanalyse: Symbole oder fertiges Gerüst einfügen">
+          <IconValueStream size={24} />
+          <span className="dock-label">Wertstrom</span>
+        </button>
+        {vsmOpen && (
+          <div className="vsm-palette" role="menu" aria-label="Wertstrom-Symbole">
+            <button
+              type="button"
+              role="menuitem"
+              className="vsm-template"
+              onClick={() => {
+                setVsmOpen(false);
+                onVsm("template");
+              }}
+            >
+              Gerüst Ist-Wertstrom einfügen
+            </button>
+            {VSM_GROUPS.map((g) => (
+              <div key={g.title} className="vsm-group">
+                <div className="vsm-group-title">{g.title}</div>
+                {g.items.map((item) => (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setVsmOpen(false);
+                      onVsm(item.kind);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       <button type="button" className="dock-btn" onClick={() => fileInput.current?.click()} title="PDF, Word, Excel, Bilder … hochladen (oder aufs Board ziehen)">
         <IconPaperclip size={24} />
         <span className="dock-label">Datei</span>

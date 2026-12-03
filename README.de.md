@@ -13,6 +13,7 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 | Formen, Pfeile, Frames, Flussdiagramme, Freihand, Text, Bilder | Excalidraw (Strg + Pfeiltaste legt verbundene Formen an) |
 | Post-its | Leiste unten: „Post-it“ anklicken und lostippen oder aufs Board ziehen; 8 Farben, Handschrift, leicht angehobene Ecken. Ausgewählte Post-its lassen sich über die Leiste darüber umfärben |
 | Tabellen | „Tabelle“ in der Leiste unten: Doppelklick oder Lostippen bearbeitet eine Zelle, **Tab** springt weiter (am Ende entsteht eine neue Zeile), Pfeiltasten wechseln die Zelle. Zeilen und Spalten über die Leiste einfügen/löschen. Aus Excel kopierte Zellen mit **Strg + V** einfügen → fertige Tabelle |
+| Wertstromanalyse | „Wertstrom“ in der Leiste unten: alle üblichen Symbole (Prozess, Datenkasten, Lieferant/Kunde, Bestand, Push-Pfeil, Supermarkt, Pull, FIFO, Puffer, LKW, Produktionssteuerung, Info manuell/elektronisch, Produktions-/Entnahme-/Signalkanban, Kanban-Posten, Kanban im Los, Nivellierung, Go & See, Kaizen-Blitz, Mitarbeiter, Zeitlinie) oder ein fertiges Gerüst für den Ist-Wertstrom. Jedes Symbol ist eine Gruppe – Doppelklick ändert die Beschriftung |
 | Reaktionen | 👍 ❤️ 😂 😮 🎉 👀 ✅ ❓ 👎 🔥 an Post-its und Karten, z. B. als Lesebestätigung. Auch mit Leserechten möglich; Klick auf eine Reaktion = mitreagieren, Namen im Tooltip |
 | Wer arbeitet woran | Mauszeiger mit Namen, farbiger Rahmen um das, was andere gerade ausgewählt haben, mit Namensschild (Vorname, beim Schreiben mit Stift). Text erscheint schon während des Tippens |
 | Dateien | PDF, Word, Excel, PowerPoint, Text, CSV, ZIP, Videos … über „Datei“, Drag & Drop aus dem Explorer oder Strg + V. Karte mit echter Vorschau (PDF: erste Seite, Word: Text, Excel: Tabelle, PowerPoint: erste Folie). Doppelklick öffnet PDFs, Bilder und Videos im Board, alles andere wird heruntergeladen |
@@ -34,6 +35,7 @@ Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Col
 - Jedes Board einzeln teilen (Lesen/Bearbeiten), „Meine Boards“ und „Mit mir geteilt“
 - Sehen, wer was ausgewählt hat und gerade schreibt
 - Tabellen wie in Miro, Einfügen aus Excel
+- Wertstromanalyse mit allen Symbolen und Ist-Gerüst
 - Emoji-Reaktionen, auch mit Leserechten
 - Power-BI-Berichte auf dem Board
 - Rückmeldung beim Drücken und Popups, die aus ihrem Auslöser wachsen (nach dem Skill `apple-design`)
@@ -186,8 +188,8 @@ NODE_PATH=$(npm root -g) npm run test:e2e   # braucht: npm i -g playwright, Chro
 
 Der Test prüft u. a. Anmeldung, Räume, Rollen, Punktpapier und Schatten, Post-its, Mindmaps, Live-Abgleich zwischen vier Nutzern,
 Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Videos, Drag & Drop, Bilder, Leserechte,
-Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Power BI, Teilen einzelner Boards,
-Reaktionen, Rechteänderungen ohne Neuladen, Vorschaubilder, Speicherung und Abmeldung (84 Prüfungen). Testdateien liegen in `tests/fixtures/`.
+Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
+Reaktionen, Rechteänderungen ohne Neuladen, Vorschaubilder, Speicherung und Abmeldung (86 Prüfungen). Testdateien liegen in `tests/fixtures/`.
 
 ## Lizenzen
 

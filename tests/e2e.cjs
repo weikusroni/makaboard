@@ -549,6 +549,21 @@ async function socketFor(context) {
     check(pasted.length === 9 && pasted.some((x) => x.text === "Rüsten\nohne Standard"), "Aus Excel kopierte Zellen werden eine Tabelle", `${pasted.length} Zellen`);
     await a.screenshot({ path: `${SHOTS}/07-tabelle.png` });
 
+    // 7c2) Wertstromanalyse: Gerüst und einzelnes Symbol über das Dock
+    await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {} } }));
+    await a.locator(".dock").getByRole("button", { name: "Wertstrom" }).click();
+    await a.getByRole("menuitem", { name: "Gerüst Ist-Wertstrom einfügen" }).click();
+    await sleep(600);
+    await a.locator(".dock").getByRole("button", { name: "Wertstrom" }).click();
+    await a.getByRole("menuitem", { name: "Kaizen-Blitz" }).click();
+    await sleep(600);
+    const vsm = await a.evaluate(() => {
+      const els = window.__tb.api.getSceneElements().filter((e) => e.customData && e.customData.tb === "vsm");
+      return { n: els.length, kinds: [...new Set(els.map((e) => e.customData.kind))].sort().join(","), groups: new Set(els.map((e) => e.groupIds[0])).size };
+    });
+    check(vsm.n > 40 && /control/.test(vsm.kinds) && /inventory/.test(vsm.kinds) && /kaizen/.test(vsm.kinds) && /timeline/.test(vsm.kinds), "Wertstrom-Gerüst und Kaizen-Blitz eingefügt (je Symbol eine Gruppe)", JSON.stringify(vsm));
+    check((await waitForCount(b, await elementCount(a))) === (await elementCount(a)), "Anna sieht den Wertstrom live");
+
     // 7d) Power BI: Berichts-Link aus dem Browser wird zum eingebetteten Bericht
     await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {} } }));
     await a.locator(".dock").getByRole("button", { name: "Link" }).click();

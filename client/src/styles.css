@@ -1830,3 +1830,59 @@ table.members select {
   transform-origin: 50% 100%;
   animation: pop-in 0.14s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
+
+/* ---------- Wertstrom-Symbole ---------- */
+.dock-vsm {
+  position: relative;
+}
+.vsm-palette {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 14px);
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: repeat(3, 172px);
+  gap: 4px 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  transform-origin: 50% 100%;
+  animation: pop-in 0.14s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.vsm-template {
+  grid-column: 1 / -1;
+  margin-bottom: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-hover);
+  font: 650 14px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.vsm-group {
+  display: flex;
+  flex-direction: column;
+}
+.vsm-group-title {
+  padding: 4px 8px 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.vsm-group button {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: 500 14px var(--font-ui);
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.vsm-group button:hover,
+.vsm-group button:focus-visible,
+.vsm-template:hover {
+  background: var(--blue-tint);
+}

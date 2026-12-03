@@ -154,3 +154,10 @@ export const IconTable = (p: P) => (
     <path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10M15 9.5v10" />
   </Icon>
 );
+
+export const IconValueStream = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 20v-8l4-3v3l4-3v3l4-3v3h6v8z" />
+    <path d="M3 20h18" />
+  </Icon>
+);
