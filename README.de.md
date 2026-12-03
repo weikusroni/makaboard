@@ -47,6 +47,11 @@ Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Col
 - Links und YouTube-/Vimeo-Videos auf dem Board
 - Echte Vorschaubilder in der Übersicht, neue Anmeldeseite, Teilen-Dialog
 
+## Ausprobieren ohne Installation (GitHub Codespaces)
+
+Auf GitHub: **Code → Codespaces → Create codespace on main**, im Terminal unten `bash scripts/demo-codespace.sh`, dann den ausgegebenen Link öffnen.
+Testanmeldung mit beliebigem Namen – nur für Demos, nicht für echte Daten.
+
 ## Voraussetzungen
 
 - Linux-Server mit Docker und Docker Compose (2 CPU, 2 GB RAM reichen für ein Werk)
