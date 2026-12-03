@@ -4,7 +4,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { IconChild, IconDownload, IconExternal, IconHighlighter, IconMarker, IconOpen, IconPencilTip, IconPlus, IconSibling, IconTidy, IconTrash } from "../components/icons";
-import { isArrow, isStraight, recolor, updateLinear } from "../tools/connect";
+import { isArrow, recolor } from "../tools/connect";
 import { flowData, flowFill, recolorFlow, selectedFlowLabel } from "../tools/flow";
 import { addMindmapNode, relayoutSelectedMindmap } from "../tools/mindmap";
 import { PEN_ORDER, penOf, PENS, restyleStrokes, SIZE_LABELS } from "../tools/pen";
@@ -13,6 +13,7 @@ import { isTableCell, tableCommand, tableIdOf, tableSelection } from "../tools/t
 import { isHighlight } from "../tools/textstyle";
 import { cardData, type CardData } from "./insert";
 import { canReact, myReactions, ReactionPicker } from "./Overlays";
+import { LineControls } from "./LineControls";
 import { TextControls } from "./TextControls";
 
 type Mode = "postit" | "mindmap" | "file" | "link" | "video" | "embed" | "table" | "arrow" | "shape" | "flow" | "frame" | "text" | "pen";
@@ -277,24 +278,11 @@ export function SelectionBar({
     const el = element;
     const fills = bar.mode === "shape" && el && (el.type === "rectangle" || el.type === "ellipse" || el.type === "diamond");
     const palette = fills ? FILLS : STROKES;
-    const line = el as unknown as { points?: unknown[]; endArrowhead?: string | null; startArrowhead?: string | null; strokeStyle?: string };
-    const straight = el ? isStraight(el) : true;
     content = withText(
       <>
         {bar.mode === "arrow" && el && (
           <>
-            <BarButton onClick={() => updateLinear(api, el.id, straight ? "curve" : "straight")} title="Zwischen geschwungen und gerade wechseln">
-              {straight ? "Bogen" : "Gerade"}
-            </BarButton>
-            <BarButton onClick={() => updateLinear(api, el.id, "dashed")} title="Gestrichelt ein/aus">
-              {line.strokeStyle === "dashed" ? "Durchgezogen" : "Gestrichelt"}
-            </BarButton>
-            <BarButton onClick={() => updateLinear(api, el.id, "both")} title="Pfeilspitze an beiden Enden ein/aus">
-              {line.startArrowhead ? "→" : "↔"}
-            </BarButton>
-            <BarButton onClick={() => updateLinear(api, el.id, "head")} title="Pfeilspitze am Ende ein/aus">
-              {line.endArrowhead ? "Ohne Spitze" : "Mit Spitze"}
-            </BarButton>
+            <LineControls api={api} ids={bar.ids} />
             <span className="bar-sep" />
           </>
         )}

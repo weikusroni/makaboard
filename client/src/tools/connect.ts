@@ -3,6 +3,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { computeRoutes, connOf, setConn } from "./connectors";
+import { elbowPoints } from "./geometry";
 import { isTableCell } from "./table";
 
 type El = ExcalidrawElement;
@@ -54,36 +55,68 @@ export function isArrow(el: El | undefined | null): boolean {
   return !!el && !el.isDeleted && el.type === "arrow";
 }
 
-export function updateLinear(api: ExcalidrawImperativeAPI, id: string, change: "curve" | "straight" | "dashed" | "head" | "both") {
+export type LineShape = "straight" | "curve" | "elbow";
+export type Arrowhead = null | "arrow" | "triangle" | "circle" | "diamond" | "bar";
+export type LinearChange =
+  | LineShape
+  | "dashed"
+  | "head"
+  | "both"
+  | "reverse"
+  | { stroke: "solid" | "dashed" | "dotted" }
+  | { width: number }
+  | { start: Arrowhead }
+  | { end: Arrowhead };
+
+type Linear = El & { points: readonly [number, number][]; startArrowhead: Arrowhead; endArrowhead: Arrowhead };
+
+/** Form der Linie eines Pfeils, wie die Auswahlleiste sie anzeigt. */
+export function lineShapeOf(el: El): LineShape {
+  const conn = connOf(el);
+  if (conn?.style === "elbow") return "elbow";
+  if (conn?.style === "straight") return "straight";
+  if (conn?.style) return "curve";
+  const pts = (el as Linear).points;
+  if (pts.length <= 2) return "straight";
+  if (!el.roundness && pts.every((p, i) => i === 0 || p[0] === pts[i - 1]![0] || p[1] === pts[i - 1]![1])) return "elbow";
+  return "curve";
+}
+
+/** Pfeile/Linien der Auswahl ändern: Form, Strichart, Stärke, Spitzen, Richtung. */
+export function updateLinear(api: ExcalidrawImperativeAPI, ids: string | readonly string[], change: LinearChange) {
+  const set = new Set(typeof ids === "string" ? [ids] : ids);
   const all = api.getSceneElementsIncludingDeleted();
   const elements = all.map((el) => {
-    if (el.id !== id || (el.type !== "arrow" && el.type !== "line")) return el;
-    const pts = (el as unknown as { points: readonly [number, number][] }).points;
+    if (!set.has(el.id) || (el.type !== "arrow" && el.type !== "line")) return el;
+    const line = el as Linear;
+    const pts = line.points;
     const first = pts[0]!;
     const last = pts[pts.length - 1]!;
     const conn = connOf(el);
-    if (conn && (change === "straight" || change === "curve")) {
+    if (change === "straight" || change === "curve" || change === "elbow") {
+      const roundness = change === "curve" ? { type: 2 } : null;
       // Angedockte Pfeile: Form der Linie wechseln, die Enden bleiben an ihren Punkten
-      return newElementWith(setConn(el, { ...conn, style: change }), { roundness: change === "curve" ? { type: 2 } : null } as never);
-    }
-    if (change === "straight") return newElementWith(el, { points: [first, last], roundness: null } as never);
-    if (change === "curve") {
+      if (conn) return newElementWith(setConn(el, { ...conn, style: change, bend: undefined }), { roundness } as never);
+      if (change === "straight") return newElementWith(el, { points: [first, last], roundness: null } as never);
+      if (change === "elbow") {
+        const abs = elbowPoints({ x: first[0], y: first[1] }, null, { x: last[0], y: last[1] }, null).map((p) => [p.x, p.y] as [number, number]);
+        return newElementWith(el, { points: abs, roundness: null } as never);
+      }
       const dx = last[0] - first[0];
       const dy = last[1] - first[1];
       const len = Math.hypot(dx, dy) || 1;
       const bend = Math.min(60, len * 0.15);
       const mid: [number, number] = [first[0] + dx / 2 - (dy / len) * bend, first[1] + dy / 2 + (dx / len) * bend];
-      return newElementWith(el, { points: pts.length > 2 ? pts : [first, mid, last], roundness: { type: 2 } } as never);
+      return newElementWith(el, { points: [first, mid, last], roundness } as never);
     }
     if (change === "dashed") return newElementWith(el, { strokeStyle: el.strokeStyle === "dashed" ? "solid" : "dashed" });
-    if (change === "head") {
-      const end = (el as unknown as { endArrowhead: string | null }).endArrowhead;
-      return newElementWith(el, { endArrowhead: end ? null : "arrow" } as never);
-    }
-    if (change === "both") {
-      const start = (el as unknown as { startArrowhead: string | null }).startArrowhead;
-      return newElementWith(el, { startArrowhead: start ? null : "arrow", endArrowhead: "arrow" } as never);
-    }
+    if (change === "head") return newElementWith(el, { endArrowhead: line.endArrowhead ? null : "arrow" } as never);
+    if (change === "both") return newElementWith(el, { startArrowhead: line.startArrowhead ? null : "arrow", endArrowhead: "arrow" } as never);
+    if (change === "reverse") return newElementWith(el, { startArrowhead: line.endArrowhead, endArrowhead: line.startArrowhead } as never);
+    if ("stroke" in change) return newElementWith(el, { strokeStyle: change.stroke });
+    if ("width" in change) return newElementWith(el, { strokeWidth: change.width });
+    if ("start" in change) return newElementWith(el, { startArrowhead: change.start } as never);
+    if ("end" in change) return newElementWith(el, { endArrowhead: change.end } as never);
     return el;
   });
   const routes = computeRoutes(elements);

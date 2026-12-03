@@ -29,6 +29,8 @@ interface CellData {
   tb: "table";
   r: number;
   c: number;
+  /** Mindesthöhe der Zeilen unter der Kopfzeile (Vorlagen) */
+  minH?: number;
 }
 
 type El = ExcalidrawElement;
@@ -148,7 +150,8 @@ function newCell(ref: El | null, tableId: string, r: number, c: number, x: numbe
         strokeWidth: 1,
         roughness: 0,
         roundness: null,
-        customData: { tb: "table", r, c } satisfies CellData,
+        // weitere Angaben der Tabelle (z. B. Mindesthöhe, Vorlagen-Kennung) übernehmen
+        customData: { ...((ref?.customData as Record<string, unknown> | undefined) ?? {}), tb: "table", r, c } satisfies CellData,
         label: { text: cleanText(text), fontSize: FONT_SIZE, fontFamily: FONT_FAMILY.Nunito, textAlign: "left", verticalAlign: "middle", strokeColor: INK },
       },
     ],
@@ -200,7 +203,9 @@ export function layoutTable(elements: readonly El[], tableId: string): El[] {
 
   // Texte messen → Zeilenhöhen
   const measured = new Map<string, ReturnType<typeof measure>>();
-  const rowH: number[] = Array.from({ length: grid.rows }, () => MIN_H);
+  // Mindesthöhe für Zeilen unter der Kopfzeile (z. B. Maßnahmen-Tabelle in Vorlagen)
+  const minBody = Math.max(MIN_H, ...grid.cells.map((cell) => (cell.customData as CellData).minH ?? 0));
+  const rowH: number[] = Array.from({ length: grid.rows }, (_, r) => (r === 0 ? MIN_H : minBody));
   for (const [key, cell] of grid.at) {
     const text = boundTextOf(cell, byId);
     const m = measure(text, colW[pos(cell).c]!);
@@ -284,14 +289,15 @@ function naturalWidth(text: string): number {
 }
 
 /** Tabellen-Elemente bauen (ohne Einfügen), z. B. für Vorlagen. Erste Zeile = Kopfzeile. */
-export function buildTable(data: string[][], x0: number, y0: number, widths: number[]): El[] {
+export function buildTable(data: string[][], x0: number, y0: number, widths: number[], opts: { rowH?: number } = {}): El[] {
   const tableId = randomId();
-  const els: El[] = [];
+  let els: El[] = [];
   let x = x0;
   for (let c = 0; c < widths.length; c++) {
     for (let r = 0; r < data.length; r++) els.push(...newCell(null, tableId, r, c, x, y0 + r * MIN_H, widths[c]!, data[r]![c] ?? ""));
     x += widths[c]!;
   }
+  if (opts.rowH) els = els.map((el) => (el.type === "rectangle" ? ({ ...el, customData: { ...(el.customData as object), minH: opts.rowH } } as El) : el));
   const map = new Map(layoutTable(els, tableId).map((el) => [el.id, el]));
   return els.map((el) => map.get(el.id) ?? el);
 }

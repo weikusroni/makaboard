@@ -59,9 +59,9 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 
 ## Stufe 4 – Richtung Lean-Board (Planung zuerst)
 
-**9. Zusätzliches Feld in der Problemlösungsstory**
-> Prompt: „In client/src/tools/lean.ts baut die Funktion pls() die Problemlösungsstory. Füge im Feld ‚1 Problem beschreiben‘ einen gestrichelten Bereich ‚Kennzahl‘ hinzu (wie ‚Ist-Zustand‘). Erst erklären, welche Zahlen du änderst.“
-> Prüfen: Vorlage einfügen, am Rahmen verschieben – das neue Feld wandert mit.
+**9. Zusätzliche Frage in der Problemlösungsstory**
+> Prompt: „In client/src/tools/lean.ts baut die Funktion pls() die Problemlösungs-Story. Ergänze im Feld ‚4. Wirksamkeitsüberprüfung‘ die Frage ‚Nach 3 Monaten noch wirksam?‘ mit Schreiblinie (wie ‚Ergebnis:‘). Erst erklären, welche Zahlen du änderst.“
+> Prüfen: Vorlage einfügen, am Rahmen verschieben und größer ziehen – die neue Zeile wandert und wächst mit.
 
 **10. SIPOC-Vorlage** – fünf Spalten Lieferant, Input, Prozess, Output, Kunde.
 > Prompt: „Plane eine SIPOC-Vorlage mit dem Builder aus client/src/tools/lean.ts (section, field, header) und einem neuen Eintrag in LEAN_ITEMS. Noch nichts ändern – zeig mir die Schritte und welche Prüfung in tests/e2e.cjs dazukommt.“

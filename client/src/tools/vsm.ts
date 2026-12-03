@@ -359,50 +359,112 @@ export async function insertVsmSymbol(api: ExcalidrawImperativeAPI, kind: VsmKin
   commit(api, materialize(kind, Math.round(c.x - s.w / 2), Math.round(c.y - s.h / 2)));
 }
 
-/** Gerüst einer Ist-Wertstromanalyse: Lieferant, Steuerung, Kunde, drei Prozesse mit Beständen, Zeitlinie. */
-export async function insertVsmTemplate(api: ExcalidrawImperativeAPI) {
-  await boardFontsReady();
-  const c = viewportCenter(api);
-  const x0 = Math.round(c.x - 620);
-  const y0 = Math.round(c.y - 330);
-  const parts: [VsmKind, number, number][] = [
-    ["factory", 0, 0],
-    ["control", 525, 0],
-    ["factory", 1070, 0],
-    ["electronicInfo", 300, 20],
-    ["electronicInfo", 805, 20],
-    ["truck", 5, 150],
-    ["truck", 1075, 150],
-    ["inventory", 110, 300],
-    ["process", 240, 300],
-    ["dataBox", 240, 378],
-    ["push", 412, 316],
-    ["inventory", 590, 300],
-    ["process", 700, 300],
-    ["dataBox", 700, 378],
-    ["push", 872, 316],
-    ["inventory", 1050, 300],
-    ["timeline", 160, 560],
-  ];
-  const created = parts.flatMap(([kind, dx, dy]) => materialize(kind, x0 + dx, y0 + dy));
-  // Kunde statt Lieferant rechts oben, Prozessnamen
-  const rename = (from: string, to: string, nth: number) => {
-    let seen = 0;
-    for (let i = 0; i < created.length; i++) {
-      const el = created[i]!;
-      if (el.type === "text" && el.originalText === from && seen++ === nth) {
-        created[i] = { ...el, text: to, originalText: to } as ExcalidrawElement;
-        return;
-      }
-    }
+/* ---------- Gerüste: Ist-Wertstrom in drei Größen ---------- */
+
+export type VsmSize = "klein" | "mittel" | "gross";
+
+export const VSM_TEMPLATES: { size: VsmSize; label: string; hint: string; names: string[] }[] = [
+  { size: "klein", label: "Klein", hint: "2 Prozesse", names: ["Fertigung", "Montage"] },
+  { size: "mittel", label: "Mittel", hint: "4 Prozesse", names: ["Zuschnitt", "Bearbeitung", "Montage", "Prüfung"] },
+  { size: "gross", label: "Groß", hint: "6 Prozesse", names: ["Wareneingang", "Zuschnitt", "Bearbeitung", "Lackieren", "Montage", "Verpacken"] },
+];
+
+const CYCLE = [45, 60, 38, 52, 30, 40];
+const DAYS = [2, 1.5, 1, 2.5, 0.5, 1, 3];
+const SETUP = [20, 35, 15, 45, 10, 25];
+const fmt = (v: number) => String(v).replace(".", ",");
+const days = (v: number) => `${fmt(v)} ${v === 1 ? "Tag" : "Tage"}`;
+
+type Part = { kind: VsmKind; sk: Skeleton[] };
+
+/** Bauplan eines Ist-Wertstroms mit n Prozessen: Lieferant, Steuerung, Kunde, Prozesse mit Datenkästen, Bestände, Zeitlinie. */
+function vsmTemplateParts(size: VsmSize, x0: number, y0: number): Part[] {
+  const names = VSM_TEMPLATES.find((t) => t.size === size)!.names;
+  const n = names.length;
+  const P = 480;
+  const inv = (i: number) => x0 + 110 + P * i;
+  const proc = (i: number) => inv(i) + 130;
+  const lastInv = inv(n);
+  const customerX = lastInv - 40;
+  const controlX = Math.round((x0 + 170 + customerX) / 2 - 95);
+  const parts: Part[] = [];
+  const sym = (kind: VsmKind, x: number, y: number, map?: (sk: Skeleton) => Skeleton) => {
+    const sk = (VSM_SYMBOLS[kind] as Symbol).build(x, y);
+    parts.push({ kind, sk: map ? sk.map(map) : sk });
   };
-  rename("Lieferant", "Kunde", 1);
-  rename("Prozess", "Stanzen", 0);
-  rename("Prozess", "Montage", 0);
-  created.push(
-    ...convertToExcalidrawElements([text(x0, y0 - 60, "Wertstrom – Ist-Zustand", { size: 28, width: 420 })], { regenerateIds: true }).map(
-      (el) => ({ ...el, customData: { tb: "vsm", kind: "title" } }) as ExcalidrawElement,
-    ),
-  );
+  const retext = (from: string, to: string) => (sk: Skeleton) => {
+    const t = sk as unknown as { type: string; text?: string; label?: { text?: string } };
+    if (t.type === "text" && t.text === from) return { ...sk, text: to } as Skeleton;
+    if (t.label?.text === from) return { ...sk, label: { ...t.label, text: to } } as Skeleton;
+    return sk;
+  };
+
+  sym("factory", x0, y0);
+  sym("factory", customerX, y0, retext("Lieferant", "Kunde"));
+  sym("control", controlX, y0);
+  sym("electronicInfo", Math.round((x0 + 170 + controlX) / 2 - 85), y0 + 20);
+  sym("electronicInfo", Math.round((controlX + 190 + customerX) / 2 - 85), y0 + 20);
+  sym("truck", x0 + 5, y0 + 150);
+  sym("truck", customerX + 5, y0 + 150);
+  for (let i = 0; i <= n; i++) {
+    const d = DAYS[i % DAYS.length]!;
+    sym("inventory", inv(i), y0 + 300, retext("300 Stk\n2 Tage", `${Math.round(d * 150)} Stk\n${days(d)}`));
+  }
+  for (let i = 0; i < n; i++) {
+    sym("process", proc(i), y0 + 300, retext("Prozess", names[i]!));
+    parts.push({
+      kind: "dataBox",
+      sk: [rect(proc(i), y0 + 378, 160, 118, { label: `Z/T = ${CYCLE[i % 6]} s\nR/Z = ${SETUP[i % 6]} min\nVerfügbarkeit = ${[90, 85, 95, 80, 92, 88][i % 6]} %\nSchichten = 2\nLosgröße = ${[100, 50, 200, 100, 50, 150][i % 6]}`, size: 14, align: "left", valign: "top" })],
+    });
+    sym("push", proc(i) + 172, y0 + 316);
+  }
+  // Zeitlinie: oben Liegezeit unter jedem Bestand, unten Bearbeitungszeit unter jedem Prozess
+  const ty = y0 + 560;
+  const pts: Pt[] = [[inv(0), 0]];
+  const labels: Skeleton[] = [];
+  let lastX = inv(0);
+  for (let i = 0; i < n; i++) {
+    const l = proc(i);
+    const r = l + 160;
+    labels.push(text((lastX + l) / 2, ty - 24, days(DAYS[i % DAYS.length]!), { size: 14, align: "center", width: 80 }));
+    labels.push(text((l + r) / 2, ty + 54, `${CYCLE[i % 6]} s`, { size: 14, align: "center", width: 80 }));
+    pts.push([l, 0], [l, 46], [r, 46], [r, 0]);
+    lastX = r;
+  }
+  const end = lastInv + 90;
+  labels.push(text((lastX + end) / 2, ty - 24, days(DAYS[n % DAYS.length]!), { size: 14, align: "center", width: 80 }));
+  pts.push([end, 0]);
+  const dlz = DAYS.slice(0, n + 1).reduce((a, b) => a + b, 0);
+  const ws = CYCLE.slice(0, n).reduce((a, b) => a + b, 0);
+  parts.push({
+    kind: "timeline",
+    sk: [poly(0, ty, pts, { width: 2 }), ...labels, rect(end + 20, ty - 14, 96, 74, { label: `DLZ\n${fmt(dlz)} T\nWS\n${ws} s`, size: 13 })],
+  });
+  parts.push({ kind: "title" as VsmKind, sk: [text(x0, y0 - 60, `Wertstrom – Ist-Zustand (${VSM_TEMPLATES.find((t) => t.size === size)!.label.toLowerCase()})`, { size: 28, width: 520 })] });
+  return parts;
+}
+
+/** Vorschau eines Gerüsts für das Menü. */
+export function vsmTemplatePreview(size: VsmSize): Skeleton[] {
+  return vsmTemplateParts(size, 0, 0).flatMap((p) => p.sk);
+}
+
+/** Gerüst eines Ist-Wertstroms einfügen (je Symbol eine Gruppe), mittig im Bild. */
+export async function insertVsmTemplate(api: ExcalidrawImperativeAPI, size: VsmSize = "klein") {
+  await boardFontsReady();
+  const n = VSM_TEMPLATES.find((t) => t.size === size)!.names.length;
+  const width = 110 + 480 * n + 140;
+  const c = viewportCenter(api);
+  const x0 = Math.round(c.x - width / 2);
+  const y0 = Math.round(c.y - 330);
+  const created = vsmTemplateParts(size, x0, y0).flatMap((part) => {
+    const group = randomId();
+    return convertToExcalidrawElements(part.sk, { regenerateIds: true }).map((el) => {
+      const cx = (el.customData as { cx?: number } | undefined)?.cx;
+      const x = typeof cx === "number" ? cx - el.width / 2 : el.x;
+      return { ...el, x, groupIds: [group], customData: { tb: "vsm", kind: part.kind } } as ExcalidrawElement;
+    });
+  });
   commit(api, created);
+  api.scrollToContent(created, { fitToViewport: true, viewportZoomFactor: 0.85, animate: true, duration: 300 });
 }

@@ -1,5 +1,5 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import {
   IconArrowTool,
@@ -27,8 +27,8 @@ import { FLOW_ORDER, FLOW_SHAPES, flowPreview, type FlowKind } from "../tools/fl
 import { applyPen, loadPen, PEN_ORDER, PENS, restoreShapeDefaults, savePen, SIZE_LABELS, type PenSettings } from "../tools/pen";
 import { lastPostitColor, POSTIT_COLORS } from "../tools/postit";
 import { previewSvg } from "../tools/preview";
-import { VSM_GROUPS, vsmPreview, type VsmKind } from "../tools/vsm";
-import { LEAN_ITEMS, type LeanKind } from "../tools/lean";
+import { VSM_GROUPS, VSM_TEMPLATES, vsmPreview, vsmTemplatePreview, type VsmKind, type VsmSize } from "../tools/vsm";
+import { LEAN_ITEMS, leanPreview, type LeanKind } from "../tools/lean";
 export const POSTIT_DRAG_TYPE = "application/x-makaboard-postit";
 export const FLOW_DRAG_TYPE = "application/x-makaboard-shape";
 export const VSM_DRAG_TYPE = "application/x-makaboard-vsm";
@@ -67,19 +67,39 @@ interface ToolbarProps {
   onFiles: (files: File[]) => void;
   onLink: () => void;
   onTable: () => void;
-  onVsm: (kind: VsmKind | "template") => void;
+  onVsm: (kind: VsmKind | { template: VsmSize }) => void;
   onLean: (kind: LeanKind) => void;
 }
 
-function ToolButton({ label, keyHint, active, onClick, children, expanded }: { label: string; keyHint?: string; active?: boolean; onClick: () => void; children: ReactNode; expanded?: boolean }) {
+function ToolButton({
+  label,
+  keyHint,
+  active,
+  onClick,
+  children,
+  expanded,
+  menu,
+  className,
+}: {
+  label: string;
+  keyHint?: string;
+  active?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  expanded?: boolean;
+  /** öffnet eine Auswahl (kleines Dreieck als Hinweis, der ganze Knopf ist die Klickfläche) */
+  menu?: boolean;
+  className?: string;
+}) {
   return (
     <button
       type="button"
-      className={`tool-btn${active ? " active" : ""}`}
+      className={`tool-btn${active ? " active" : ""}${menu || expanded !== undefined ? " has-menu" : ""}${expanded ? " open" : ""}${className ? ` ${className}` : ""}`}
       title={keyHint ? `${label} (${keyHint})` : label}
       aria-label={label}
       aria-pressed={active}
       aria-expanded={expanded}
+      aria-haspopup={menu || expanded !== undefined ? "menu" : undefined}
       onClick={onClick}
     >
       {children}
@@ -120,6 +140,26 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
   };
   const PenIcon = PEN_ICON[pen.kind];
 
+  // Auswahl-Menüs im Fenster halten: zu tief → nach oben schieben, zu hoch → scrollbar
+  useLayoutEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>(".tool-flyout");
+    if (!el) return;
+    el.style.removeProperty("translate");
+    el.style.removeProperty("max-height");
+    const margin = 12;
+    const r = el.getBoundingClientRect();
+    const room = window.innerHeight - 2 * margin;
+    if (r.height > room) {
+      el.style.maxHeight = `${room}px`;
+      el.style.overflowY = "auto";
+    }
+    const r2 = el.getBoundingClientRect();
+    const below = r2.bottom - (window.innerHeight - margin);
+    const above = margin - r2.top;
+    if (below > 0) el.style.translate = `0 ${-below}px`;
+    else if (above > 0) el.style.translate = `0 ${above}px`;
+  }, [flyout]);
+
   useEffect(() => {
     if (!flyout) return;
     const close = (e: PointerEvent) => {
@@ -158,40 +198,46 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
       <div className="tool-slot">
         <button
           type="button"
-          className={`tool-btn postit-tool${flyout === "postit" ? " open" : ""}`}
-          title="Post-it – klicken oder aufs Board ziehen; lange Liste: Farbe wählen"
+          className={`tool-btn postit-tool has-menu${flyout === "postit" ? " open" : ""}`}
+          title="Post-it – Farbe wählen oder aufs Board ziehen"
           aria-label="Post-it"
+          aria-haspopup="menu"
+          aria-expanded={flyout === "postit"}
           draggable
           onDragStart={(e) => {
             e.dataTransfer.setData(POSTIT_DRAG_TYPE, color);
             e.dataTransfer.effectAllowed = "copy";
           }}
-          onClick={run(() => onPostit(color))}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            setFlyout("postit");
-          }}
+          onClick={() => setFlyout(flyout === "postit" ? null : "postit")}
         >
           <span className="tool-postit" style={{ background: color }} />
         </button>
-        <button type="button" className="tool-more" aria-label="Post-it-Farbe wählen" onClick={() => setFlyout(flyout === "postit" ? null : "postit")} />
         {flyout === "postit" && (
-          <div className="tool-flyout swatches" role="menu" aria-label="Post-it-Farbe">
-            {POSTIT_COLORS.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                role="menuitem"
-                className={`dock-swatch${c.value === color ? " active" : ""}`}
-                style={{ background: c.value }}
-                title={c.name}
-                aria-label={`Post-it ${c.name}`}
-                onClick={run(() => {
-                  setColor(c.value);
-                  onPostit(c.value);
-                })}
-              />
-            ))}
+          <div className="tool-flyout postit-palette" role="menu" aria-label="Post-it-Farbe">
+            <div className="palette-title">Post-it – Farbe anklicken oder aufs Board ziehen</div>
+            <div className="postit-grid">
+              {POSTIT_COLORS.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  role="menuitem"
+                  className={`dock-swatch${c.value === color ? " active" : ""}`}
+                  style={{ background: c.value }}
+                  title={c.name}
+                  aria-label={`Post-it ${c.name}`}
+                  draggable
+                  onDragStart={(e) => {
+                    setColor(c.value);
+                    e.dataTransfer.setData(POSTIT_DRAG_TYPE, c.value);
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
+                  onClick={run(() => {
+                    setColor(c.value);
+                    onPostit(c.value);
+                  })}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -199,10 +245,16 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
         <IconText size={22} />
       </ToolButton>
       <div className="tool-slot">
-        <ToolButton label="Formen" keyHint="R / O / D" active={tool === "rectangle" || tool === "ellipse" || tool === "diamond"} onClick={() => use(shape)}>
+        <ToolButton
+          label="Formen"
+          keyHint="R / O / D"
+          menu
+          active={tool === "rectangle" || tool === "ellipse" || tool === "diamond"}
+          expanded={flyout === "shapes"}
+          onClick={() => setFlyout(flyout === "shapes" ? null : "shapes")}
+        >
           <ShapeIcon size={22} />
         </ToolButton>
-        <button type="button" className="tool-more" aria-label="Form wählen" onClick={() => setFlyout(flyout === "shapes" ? null : "shapes")} />
         {flyout === "shapes" && (
           <div className="tool-flyout shape-palette" role="menu" aria-label="Formen">
             <div className="palette-title">Zeichnen</div>
@@ -226,7 +278,7 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
                     use(t);
                   }}
                 >
-                  <I size={22} />
+                  <I size={26} />
                 </button>
               ))}
             </div>
@@ -259,13 +311,22 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
         <IconLine size={22} />
       </ToolButton>
       <div className="tool-slot">
-        <ToolButton label={PENS[pen.kind].label} keyHint="P" active={tool === "freedraw"} onClick={() => use("freedraw")}>
+        <ToolButton
+          label={PENS[pen.kind].label}
+          keyHint="P"
+          menu
+          active={tool === "freedraw"}
+          expanded={flyout === "pen"}
+          onClick={() => {
+            if (api.getAppState().activeTool.type !== "freedraw") api.setActiveTool({ type: "freedraw" });
+            setFlyout(flyout === "pen" ? null : "pen");
+          }}
+        >
           <span className="tool-pen">
             <PenIcon size={22} />
             <span className="tool-pen-color" style={{ background: pen.color }} />
           </span>
         </ToolButton>
-        <button type="button" className="tool-more" aria-label="Stift wählen" onClick={() => setFlyout(flyout === "pen" ? null : "pen")} />
         {flyout === "pen" && (
           <div className="tool-flyout pen-palette" role="menu" aria-label="Stift">
             <div className="pen-kinds">
@@ -280,7 +341,7 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
                     className={`pen-kind${pen.kind === k ? " active" : ""}`}
                     onClick={() => choosePen({ kind: k, size: pen.size, color: pen.kind === k ? pen.color : PENS[k].colors[0]!.value })}
                   >
-                    <Icon size={22} />
+                    <Icon size={28} />
                     <span>{PENS[k].label}</span>
                   </button>
                 );
@@ -297,7 +358,7 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
                   aria-pressed={pen.size === i}
                   onClick={() => choosePen({ ...pen, size: i })}
                 >
-                  <span style={{ width: 4 + i * 5, height: 4 + i * 5, background: pen.color, opacity: PENS[pen.kind].opacity / 100 }} />
+                  <span style={{ width: 6 + i * 6, height: 6 + i * 6, background: pen.color, opacity: PENS[pen.kind].opacity / 100 }} />
                 </button>
               ))}
             </div>
@@ -338,9 +399,16 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
         </ToolButton>
         {flyout === "vsm" && (
           <div className="tool-flyout vsm-palette" role="menu" aria-label="Wertstrom-Symbole">
-            <button type="button" role="menuitem" className="vsm-template" onClick={run(() => onVsm("template"))}>
-              Gerüst Ist-Wertstrom einfügen
-            </button>
+            <div className="vsm-group-title">Ist-Wertstrom als Gerüst</div>
+            <div className="vsm-templates">
+              {VSM_TEMPLATES.map((t) => (
+                <button key={t.size} type="button" role="menuitem" aria-label={`Ist-Wertstrom ${t.label.toLowerCase()} (${t.hint})`} className="vsm-template-card" onClick={run(() => onVsm({ template: t.size }))}>
+                  <Preview className="vsm-template-thumb" svg={preview(`vsmt:${t.size}`, () => vsmTemplatePreview(t.size))} />
+                  <span className="lean-label">{t.label}</span>
+                  <span className="lean-hint">{t.hint}</span>
+                </button>
+              ))}
+            </div>
             {VSM_GROUPS.map((g) => (
               <div key={g.title} className="vsm-group">
                 <div className="vsm-group-title">{g.title}</div>
@@ -365,24 +433,34 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
         )}
       </div>
       <div className="tool-slot">
-        <ToolButton label="Lean-Werkzeuge" expanded={flyout === "lean"} onClick={() => setFlyout(flyout === "lean" ? null : "lean")}>
+        <ToolButton label="Lean-Werkzeuge: Vorlagen" className="lean-tool" expanded={flyout === "lean"} onClick={() => setFlyout(flyout === "lean" ? null : "lean")}>
           <IconLean size={22} />
+          <span className="lean-tool-label">Lean</span>
         </ToolButton>
         {flyout === "lean" && (
           <div className="tool-flyout lean-palette" role="menu" aria-label="Lean-Werkzeuge">
-            <div className="vsm-group-title">Vorlagen</div>
-            {LEAN_ITEMS.filter((i) => i.hint !== "einzeln").map((item) => (
-              <button key={item.kind} type="button" role="menuitem" className="lean-item" onClick={run(() => onLean(item.kind))}>
-                <span className="lean-label">{item.label}</span>
-                <span className="lean-hint">{item.hint}</span>
-              </button>
-            ))}
-            <div className="vsm-group-title">Einzeln</div>
-            {LEAN_ITEMS.filter((i) => i.hint === "einzeln").map((item) => (
-              <button key={item.kind} type="button" role="menuitem" className="lean-item" onClick={run(() => onLean(item.kind))}>
-                <span className="lean-label">{item.label}</span>
-              </button>
-            ))}
+            <div className="lean-head">
+              <span className="lean-head-title">Lean-Werkzeuge</span>
+              <span className="lean-head-sub">Vorlage anklicken – sie erscheint in der Bildmitte</span>
+            </div>
+            <div className="lean-grid">
+              {LEAN_ITEMS.filter((i) => i.hint !== "einzeln").map((item) => (
+                <button key={item.kind} type="button" role="menuitem" aria-label={item.label} className="lean-item" onClick={run(() => onLean(item.kind))}>
+                  <span className="lean-thumb" dangerouslySetInnerHTML={{ __html: leanPreview(item.kind) }} />
+                  <span className="lean-label">{item.label}</span>
+                  <span className="lean-hint">{item.hint}</span>
+                </button>
+              ))}
+            </div>
+            <div className="palette-title">Einzeln</div>
+            <div className="lean-singles">
+              {LEAN_ITEMS.filter((i) => i.hint === "einzeln").map((item) => (
+                <button key={item.kind} type="button" role="menuitem" aria-label={item.label} className="lean-item single" onClick={run(() => onLean(item.kind))}>
+                  <span className="lean-thumb" dangerouslySetInnerHTML={{ __html: leanPreview(item.kind) }} />
+                  <span className="lean-label">{item.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>

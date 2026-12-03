@@ -171,6 +171,49 @@ export function curvePoints(p0: Pt, n0: Pt | null, p3: Pt, n3: Pt | null, bend?:
   return [p0, { x: mid.x + perp.x * amount, y: mid.y + perp.y * amount }, p3];
 }
 
+/**
+ * Rechtwinklige Verbindung (wie in Miro „Winkel“): kurzes gerades Stück aus der Form heraus,
+ * dann waagerecht/senkrecht bis zum Ziel. n0/n3 = Austritts-/Eintrittsrichtung (null = aus der Lage erraten).
+ */
+export function elbowPoints(p0: Pt, n0: Pt | null, p3: Pt, n3: Pt | null): Pt[] {
+  const dx = p3.x - p0.x;
+  const dy = p3.y - p0.y;
+  const guess = (d: Pt | null, vx: number, vy: number): Pt => d ?? (Math.abs(vx) >= Math.abs(vy) ? { x: Math.sign(vx) || 1, y: 0 } : { x: 0, y: Math.sign(vy) || 1 });
+  const a0 = guess(n0, dx, dy);
+  const a3 = guess(n3, -dx, -dy);
+  const stub = 24;
+  const a = { x: p0.x + a0.x * stub, y: p0.y + a0.y * stub };
+  const b = { x: p3.x + a3.x * stub, y: p3.y + a3.y * stub };
+  const h0 = Math.abs(a0.x) > Math.abs(a0.y);
+  const h3 = Math.abs(a3.x) > Math.abs(a3.y);
+  let mid: Pt[];
+  if (h0 && h3) {
+    // beide waagerecht: in der Mitte senkrecht wechseln (zeigen sie in dieselbe Richtung, außen herum)
+    const facing = a0.x * a3.x < 0 && (b.x - a.x) * a0.x > 0;
+    const mx = facing ? (a.x + b.x) / 2 : a0.x > 0 ? Math.max(a.x, b.x) : Math.min(a.x, b.x);
+    mid = [{ x: mx, y: a.y }, { x: mx, y: b.y }];
+  } else if (!h0 && !h3) {
+    const facing = a0.y * a3.y < 0 && (b.y - a.y) * a0.y > 0;
+    const my = facing ? (a.y + b.y) / 2 : a0.y > 0 ? Math.max(a.y, b.y) : Math.min(a.y, b.y);
+    mid = [{ x: a.x, y: my }, { x: b.x, y: my }];
+  } else if (h0) {
+    mid = [{ x: b.x, y: a.y }];
+  } else {
+    mid = [{ x: a.x, y: b.y }];
+  }
+  const pts = [p0, a, ...mid, b, p3];
+  // doppelte und gerade durchlaufende Punkte entfernen
+  const out: Pt[] = [];
+  for (const p of pts) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.x - p.x) < 0.5 && Math.abs(last.y - p.y) < 0.5) continue;
+    const prev = out[out.length - 2];
+    if (prev && last && ((Math.abs(prev.x - last.x) < 0.5 && Math.abs(last.x - p.x) < 0.5) || (Math.abs(prev.y - last.y) < 0.5 && Math.abs(last.y - p.y) < 0.5))) out.pop();
+    out.push(p);
+  }
+  return out;
+}
+
 /** Geschwungene Mindmap-Verbindung: waagerecht aus dem Elternknoten, waagerecht in den Kindknoten. */
 export function branchPoints(p0: Pt, p3: Pt): Pt[] {
   const dx = p3.x - p0.x;

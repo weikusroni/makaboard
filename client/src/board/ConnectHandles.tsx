@@ -1,11 +1,12 @@
 import { getCommonBounds, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cloneShapeAt, isConnectable } from "../tools/connect";
 import { connectElements, isAnchorable } from "../tools/connectors";
-import { cloneFlowAt, flowData, flowLabelOf, selectedFlowLabel } from "../tools/flow";
+import { cloneFlowAt, FLOW_SHAPES, flowData, flowLabelOf, flowPreview, insertFlowShape, selectedFlowLabel, type FlowKind } from "../tools/flow";
+import { previewSvg } from "../tools/preview";
 import { anchorPoint, nearestAnchor, type Fraction } from "../tools/geometry";
 import { addMindmapNode, mindmapInfo } from "../tools/mindmap";
 import { insertPostit, isPostit } from "../tools/postit";
@@ -19,6 +20,32 @@ const SIDE_ANCHOR: Record<Side, Fraction> = { top: [0.5, 0], right: [1, 0.5], bo
 const SIDE_NAME: Record<Side, string> = { top: "oben", right: "rechts", bottom: "unten", left: "links" };
 
 type El = ExcalidrawElement;
+
+/** Was am losgelassenen Pfeilende entstehen kann (Miro: Schnellauswahl). */
+type PickKind = "same" | "postit" | FlowKind;
+const PICK_KINDS: FlowKind[] = ["process", "rounded", "decision", "terminator", "data", "document", "database", "connector"];
+const PICK_LABEL: Partial<Record<FlowKind, string>> = { rounded: "Abgerundet", decision: "Entscheidung", terminator: "Start/Ende", data: "Daten" };
+
+interface Pick {
+  side: Side;
+  /** Pfeilanfang und Loslasspunkt in Bildschirmkoordinaten der Ebene */
+  sx: number;
+  sy: number;
+  x: number;
+  y: number;
+  /** Loslasspunkt auf dem Board */
+  at: { x: number; y: number };
+}
+
+const pickPreviews = new Map<string, string>();
+function pickPreview(kind: FlowKind) {
+  let svg = pickPreviews.get(kind);
+  if (!svg) {
+    svg = previewSvg(flowPreview(kind) as never, { pad: 6, stroke: 2 });
+    pickPreviews.set(kind, svg);
+  }
+  return svg;
+}
 
 interface Drag {
   side: Side;
@@ -41,7 +68,31 @@ interface Drag {
 export function ConnectHandles({ api }: { api: ExcalidrawImperativeAPI | null }) {
   useViewTick(api);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  const pickRef = useRef<HTMLDivElement>(null);
+
+  // Schnellauswahl schließen: Escape oder Klick daneben (dann entsteht nichts)
+  useEffect(() => {
+    if (!pick) return;
+    const close = (e: PointerEvent) => {
+      if (!pickRef.current?.contains(e.target as Node)) setPick(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setPick(null);
+      }
+    };
+    document.addEventListener("pointerdown", close, true);
+    window.addEventListener("keydown", onKey, true);
+    pickRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [pick]);
+
   if (!api) return null;
   const s = api.getAppState();
   if (s.viewModeEnabled || s.editingTextElement || s.selectedElementsAreBeingDragged || s.isResizing || s.isRotating || s.newElement || s.activeTool.type !== "selection") return null;
@@ -50,7 +101,7 @@ export function ConnectHandles({ api }: { api: ExcalidrawImperativeAPI | null })
   // Quelle: einzelnes Element oder eine Flussdiagramm-Form (Gruppe → ihr Textfeld)
   const flowLabel = selectedFlowLabel(selected, all);
   const source = flowLabel ?? (selected.length === 1 && isConnectable(selected[0]) ? selected[0]! : null);
-  if (!source && !drag) return null;
+  if (!source && !drag && !pick) return null;
   const src = source ?? null;
   const parts = flowLabel ? selected : src ? [src] : [];
   const z = s.zoom.value;
@@ -90,17 +141,30 @@ export function ConnectHandles({ api }: { api: ExcalidrawImperativeAPI | null })
       api.updateScene({ appState: { selectedElementIds: { [d.target.id]: true }, selectedGroupIds: {} } as never });
       return;
     }
-    // Ins Leere gezogen oder nur geklickt: neues Element daneben bzw. am Loslassen
+    // Ins Leere gezogen: Schnellauswahl, was dort entstehen soll; nur geklickt: gleiche Form daneben
     let at: { x: number; y: number };
     const [x1, y1, x2, y2] = getCommonBounds(parts);
-    if (d.moved) at = viewportCoordsToSceneCoords({ clientX, clientY }, st);
-    else {
+    if (d.moved) {
+      setPick({ side: d.side, sx: d.sx, sy: d.sy, x: d.x, y: d.y, at: viewportCoordsToSceneCoords({ clientX, clientY }, st) });
+      return;
+    } else {
       const [dx, dy] = DIR[d.side];
       const gap = 110;
       at = { x: (x1 + x2) / 2 + dx * (x2 - x1 + gap), y: (y1 + y2) / 2 + dy * (y2 - y1 + gap) };
     }
     const id = isPostit(src) ? insertPostit(api, src.backgroundColor, at) : flowLabel ? cloneFlowAt(api, src, at) : cloneShapeAt(api, src, at);
     connectElements(api, src.id, id, { s: SIDE_ANCHOR[d.side], e: "auto" });
+  };
+
+  /** Auswahl am Pfeilende umsetzen: Element anlegen und vom Quell-Element aus verbinden */
+  const create = (p: Pick, kind: PickKind) => {
+    setPick(null);
+    if (!src) return;
+    let id: string;
+    if (kind === "same") id = isPostit(src) ? insertPostit(api, src.backgroundColor, p.at) : flowLabel ? cloneFlowAt(api, src, p.at) : cloneShapeAt(api, src, p.at);
+    else if (kind === "postit") id = insertPostit(api, isPostit(src) ? src.backgroundColor : "#fff3bf", p.at);
+    else id = insertFlowShape(api, kind, p.at);
+    connectElements(api, src.id, id, { s: SIDE_ANCHOR[p.side], e: "auto" });
   };
 
   const [x1, y1, x2, y2] = parts.length ? getCommonBounds(parts) : [0, 0, 0, 0];
@@ -116,7 +180,14 @@ export function ConnectHandles({ api }: { api: ExcalidrawImperativeAPI | null })
   const tooSmall = b.x - a.x < 24 && b.y - a.y < 24;
 
   let preview = null;
-  if (drag?.moved) {
+  if (pick) {
+    preview = (
+      <svg className="connect-preview" aria-hidden="true">
+        <path d={`M${pick.sx},${pick.sy} L${pick.x},${pick.y}`} />
+        <circle className="end" cx={pick.x} cy={pick.y} r={4} />
+      </svg>
+    );
+  } else if (drag?.moved) {
     const [dx, dy] = DIR[drag.side];
     let end = { x: drag.x, y: drag.y };
     if (drag.target && drag.anchor) {
@@ -150,9 +221,38 @@ export function ConnectHandles({ api }: { api: ExcalidrawImperativeAPI | null })
     return child ? "Klicken: Unterpunkt anlegen. Ziehen auf ein Element: verbinden." : "Klicken: Punkt auf gleicher Ebene anlegen. Ziehen auf ein Element: verbinden.";
   };
 
+  const sameLabel = src ? (isPostit(src) ? "Post-it" : flowLabel ? (FLOW_SHAPES[flowData(src)?.kind as FlowKind]?.label ?? "Gleiche Form") : "Gleiche Form") : "Gleiche Form";
+  const picker = pick && (
+    <div
+      ref={pickRef}
+      className="connect-pick"
+      role="menu"
+      aria-label="Was soll am Pfeilende entstehen?"
+      style={{ left: Math.min(pick.x + 12, window.innerWidth - 380), top: Math.min(pick.y + 12, window.innerHeight - 200) }}
+    >
+      <button type="button" role="menuitem" className="pick-item same" onClick={() => create(pick, "same")} title="Gleiche Form wie am Anfang">
+        <span className="pick-icon same-icon">=</span>
+        <span className="pick-label">{sameLabel}</span>
+      </button>
+      <button type="button" role="menuitem" className="pick-item" onClick={() => create(pick, "postit")} title="Post-it">
+        <span className="pick-icon">
+          <span className="pick-postit" />
+        </span>
+        <span className="pick-label">Post-it</span>
+      </button>
+      {PICK_KINDS.map((k) => (
+        <button key={k} type="button" role="menuitem" className="pick-item" onClick={() => create(pick, k)} title={FLOW_SHAPES[k].label} aria-label={FLOW_SHAPES[k].label}>
+          <span className="pick-icon" dangerouslySetInnerHTML={{ __html: pickPreview(k) }} />
+          <span className="pick-label">{PICK_LABEL[k] ?? FLOW_SHAPES[k].label}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="connect-layer">
       {preview}
+      {picker}
       {src &&
         !tooSmall &&
         SIDES.map((side) => (

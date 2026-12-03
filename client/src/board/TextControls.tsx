@@ -19,7 +19,7 @@ type Pop = "font" | "size" | "color" | "highlight" | null;
 const keep = (e: React.MouseEvent) => e.preventDefault();
 
 /** Ausklappliste an der Leiste – schließt bei Klick daneben oder Escape. */
-function Popover({ onClose, children, label }: { onClose: () => void; children: ReactNode; label: string }) {
+export function Popover({ onClose, children, label }: { onClose: () => void; children: ReactNode; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const down = (e: MouseEvent) => {

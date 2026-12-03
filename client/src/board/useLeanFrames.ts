@@ -13,12 +13,15 @@ export function useLeanFrames(api: ExcalidrawImperativeAPI | null, editable: boo
     const fix = () => {
       if (applying || (window as unknown as { __noLeanFix?: boolean }).__noLeanFix) return;
       const all = api.getSceneElementsIncludingDeleted();
-      const fixes = leanSync(all, mem);
+      const state = api.getAppState();
+      // nur wer den Rahmen gerade aufzieht, passt den Inhalt an – alle anderen bekommen das Ergebnis
+      const resizing = new Set(state.isResizing ? Object.keys(state.selectedElementIds) : []);
+      const { elements: fixes, scaled } = leanSync(all, mem, resizing);
       if (!fixes.length) return;
       const map = new Map(fixes.map((el) => [el.id, el]));
       applying = true;
       try {
-        api.updateScene({ elements: all.map((el) => map.get(el.id) ?? el), captureUpdate: CaptureUpdateAction.NEVER });
+        api.updateScene({ elements: all.map((el) => map.get(el.id) ?? el), captureUpdate: scaled ? CaptureUpdateAction.EVENTUALLY : CaptureUpdateAction.NEVER });
       } finally {
         applying = false;
       }

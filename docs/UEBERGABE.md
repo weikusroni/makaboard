@@ -19,7 +19,9 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
 5. Backup per cron einrichten (`scripts/backup.sh`), Sicherungen zusätzlich wegkopieren.
 6. Test: zwei Personen – Board anlegen und über „Teilen“ freigeben (auch per Benutzername), Post-it, Tabelle, Reaktion, Datei hochladen,
    PDF öffnen, YouTube-Link, Power-BI-Bericht, Flussdiagramm mit verbundenen Formen, Textformat (fett/kursiv/unterstrichen),
-   Problemlösungsstory, Kata-Storyboard, Makigami und Prozesslandkarte (Lean-Werkzeuge) einfügen, bekleben und am Rahmen verschieben.
+   Problemlösungsstory, Kata-Storyboard, DMAIC, Makigami und Prozesslandkarte (Lean-Werkzeuge) einfügen, bekleben,
+   am Rahmen verschieben und größer ziehen; Pfeil ins Leere ziehen (Formauswahl), Linie rechtwinklig/gepunktet stellen,
+   „Alles“ neben dem Zoom, Wertstrom-Gerüst klein/mittel/groß.
 
 ## Bitte prüfen
 

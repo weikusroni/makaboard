@@ -72,7 +72,7 @@ async function newUser(browser, login) {
 
 /** Post-it über das Dock (Farbauswahl) anlegen, Text tippen, Bearbeitung beenden. */
 async function addPostit(page, color, text) {
-  await page.locator(".toolbar").getByLabel("Post-it-Farbe wählen").click();
+  await page.locator(".toolbar").getByRole("button", { name: "Post-it", exact: true }).click();
   await page.getByLabel(`Post-it ${color}`).click();
   await page.waitForSelector("textarea.excalidraw-wysiwyg", { timeout: 5000 });
   await page.keyboard.type(text);
@@ -563,7 +563,7 @@ async function socketFor(context) {
     // 7c2) Wertstromanalyse: Gerüst und einzelnes Symbol über das Dock
     await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {} } }));
     await a.locator(".toolbar").getByRole("button", { name: "Wertstromanalyse" }).click();
-    await a.getByRole("menuitem", { name: "Gerüst Ist-Wertstrom einfügen" }).click();
+    await a.getByRole("menuitem", { name: /Ist-Wertstrom klein/ }).click();
     await sleep(600);
     await a.locator(".toolbar").getByRole("button", { name: "Wertstromanalyse" }).click();
     await a.getByRole("menuitem", { name: "Kaizen-Blitz" }).click();
@@ -693,7 +693,7 @@ async function socketFor(context) {
       };
 
       // Menüs: Vorschau für jede Form und jedes Wertstrom-Symbol
-      await e.locator(".toolbar").getByLabel("Form wählen").click();
+      await e.locator(".toolbar").getByRole("button", { name: "Formen" }).click();
       const shapeMenu = await e.evaluate(() => ({ items: document.querySelectorAll(".shape-item").length, svgs: document.querySelectorAll(".shape-item .shape-icon svg").length }));
       check(shapeMenu.items >= 17 && shapeMenu.items === shapeMenu.svgs, "Formen-Menü: Flussdiagramm-Formen mit Vorschau", JSON.stringify(shapeMenu));
       // Start/Ende per Klick, dann einfach lostippen
@@ -710,7 +710,7 @@ async function socketFor(context) {
       check(!!termText && termText.text === "Start" && termParts === 3, "Start/Ende eingefügt (Umriss + Textfeld als Gruppe), Lostippen beschriftet die Form", JSON.stringify({ text: termText && termText.text, termParts }));
       // Daten-Form per Ziehen aufs Board
       await blank();
-      await e.locator(".toolbar").getByLabel("Form wählen").click();
+      await e.locator(".toolbar").getByRole("button", { name: "Formen" }).click();
       const canvasBox = await e.locator(".board-canvas .excalidraw__canvas.interactive").boundingBox();
       const dropAt = await sceneToClient(e, term.x + 420, term.y + term.height / 2);
       await e.getByRole("menuitem", { name: "Daten (Ein-/Ausgabe)" }).dragTo(e.locator(".board-canvas .excalidraw__canvas.interactive"), { targetPosition: { x: dropAt.x - canvasBox.x, y: dropAt.y - canvasBox.y } });
@@ -917,7 +917,9 @@ async function socketFor(context) {
 
       // Stifte: Textmarker halbtransparent, danach zeichnen Formen wieder deckend
       await blank();
-      await e.locator(".toolbar").getByLabel("Stift wählen").click();
+      await e.locator(".toolbar").getByRole("button", { name: /^(Stift|Bleistift|Textmarker)$/ }).click();
+      const penOpen = await e.evaluate(() => ({ menu: !!document.querySelector(".pen-palette"), tool: window.__tb.api.getAppState().activeTool.type }));
+      check(penOpen.menu && penOpen.tool === "freedraw", "Stift-Knopf: ein Klick wählt den Stift und öffnet die Stiftauswahl", JSON.stringify(penOpen));
       await e.getByRole("menuitemradio", { name: "Textmarker" }).click();
       const m1 = await sceneToClient(e, -50, 615);
       await e.mouse.move(m1.x, m1.y);
@@ -996,7 +998,7 @@ async function socketFor(context) {
             locked: kids.filter((x) => x.locked).length,
             links: kids.filter((x) => x.type === "arrow" && x.startBinding && x.endBinding && x.customData.conn).length,
             cells: kids.filter((x) => x.type === "rectangle" && x.customData && x.customData.tb === "table").length,
-            bones: kids.filter((x) => x.type === "line" && x.locked).length,
+            bones: kids.filter((x) => x.type === "line" && x.locked && x.strokeColor === "#232427" && x.strokeWidth >= 2).length,
             texts: kids.filter((x) => x.type === "text").map((x) => x.text),
             rel: kids.map((x) => `${Math.round(x.x - f.x)},${Math.round(x.y - f.y)}`).join(";"),
             fx: f.x,
@@ -1009,9 +1011,25 @@ async function socketFor(context) {
       await sleep(300);
       const pls = await leanInfo(plsId);
       check(
-        leanItems === 7 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 25 && pls.texts.includes("Grund-\nursache?") && pls.texts.includes("4  Wirksamkeit prüfen und absichern"),
-        "Problemlösungsstory mit N5W-Baum: Rahmen, gesperrte Felder, verbundener Warum-Baum, Maßnahmen-Tabelle",
+        leanItems === 8 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 65 && pls.texts.includes("Grund-\nproblem") && pls.texts.includes("Warum 5") && pls.texts.includes("PLS-Nr.:") && pls.texts.includes("Moderator:"),
+        "Problemlösungsstory wie die Papiervorlage: Kopf mit Moderator/PLS-Nr., 5×Warum-Spalten mit Baum, Maßnahmen-Tabelle (12 Zeilen), Lean-Menü vollständig im Bild",
         JSON.stringify({ leanItems, ...pls, texts: pls.texts.length, rel: undefined }),
+      );
+      // Felder im Uhrzeigersinn: 1 oben links, 2 oben rechts, 3 unten rechts, 4 unten links; Warum-Bereich groß
+      const order = await e.evaluate((fid) => {
+        const all = window.__tb.api.getSceneElements().filter((x) => x.frameId === fid);
+        const at = (t) => {
+          const el = all.find((x) => x.type === "text" && x.text.startsWith(t));
+          return el ? [Math.round(el.x), Math.round(el.y)] : null;
+        };
+        const area = all.filter((x) => x.type === "rectangle" && x.locked && x.strokeStyle === "dashed").sort((a, b) => b.width * b.height - a.width * a.height)[0];
+        const f = window.__tb.api.getSceneElements().find((x) => x.id === fid);
+        return { one: at("1. Problemdarstellung"), two: at("2. Problemursache"), three: at("3. Maßnahmen"), four: at("4. Wirksamkeitsüberprüfung"), share: area ? (area.width * area.height) / (f.width * f.height) : 0 };
+      }, plsId);
+      check(
+        !!order.one && !!order.two && !!order.three && !!order.four && order.two[0] > order.one[0] && order.three[0] > order.four[0] && order.three[1] > order.two[1] && order.four[1] > order.one[1] && order.share > 0.2,
+        "Problemlösungsstory: Felder 1→2→3→4 im Uhrzeigersinn, 5×Warum-Bereich groß",
+        JSON.stringify(order),
       );
       // Rahmen am Namen verschieben: alles (auch Gesperrtes) wandert mit
       const grip = await sceneToClient(e, pls.fx + 40, pls.fy - 16 / (await e.evaluate(() => window.__tb.api.getAppState().zoom.value)));
@@ -1058,8 +1076,8 @@ async function socketFor(context) {
       const kataId = await insertLeanVia("Kata-Storyboard");
       const kt = await leanInfo(kataId);
       check(
-        kt.name === "Kata-Storyboard" && kt.cells === 25 && ["Herausforderung", "Zielzustand", "Ist-Zustand", "Hindernisse", "Experimente (PDCA)"].every((t) => kt.texts.includes(t)) && kt.texts.some((t) => t.startsWith("Coaching-Fragen")),
-        "Kata-Storyboard: Herausforderung, Ziel, Ist, Hindernisse, Coaching-Fragen, Experimente-Tabelle",
+        kt.name === "Kata-Storyboard" && kt.cells === 25 && ["Herausforderung", "Zielzustand", "Ist-Zustand", "Hindernisse", "Experimente (PDCA)"].every((t) => kt.texts.includes(t)) && kt.texts.some((t) => t.startsWith("Die fünf Coaching-Fragen") && t.includes("welches EINE")),
+        "Kata-Storyboard: Herausforderung, Ziel, Ist, Hindernisse, fünf Coaching-Fragen, Experimente-Tabelle",
         JSON.stringify({ cells: kt.cells, texts: kt.texts.length }),
       );
       const makId = await insertLeanVia("Makigami");
@@ -1076,6 +1094,156 @@ async function socketFor(context) {
         "Prozesslandkarte: Führungs-, Kern- (verbunden) und Unterstützungsprozesse zwischen Kunde und Kunde",
         JSON.stringify({ links: plk.links, texts: plk.texts.length }),
       );
+      const dmId = await insertLeanVia("DMAIC");
+      const dm = await leanInfo(dmId);
+      const chevrons = await e.evaluate((fid) => window.__tb.api.getSceneElements().filter((x) => x.frameId === fid && x.type === "line" && x.locked && x.backgroundColor !== "transparent").length, dmId);
+      check(
+        dm.name === "DMAIC" && chevrons === 5 && dm.cells === 20 && ["D · Define", "M · Measure", "A · Analyze", "I · Improve", "C · Control", "nächste Runde: neue Hypothese – iterativ weiter", "Runden-Protokoll"].every((t) => dm.texts.includes(t)),
+        "DMAIC: fünf Phasen als Pfeilkette, Leitfragen, Rückpfeil „nächste Runde“, Runden-Protokoll",
+        JSON.stringify({ chevrons, cells: dm.cells, texts: dm.texts.length }),
+      );
+      // Rahmen größer ziehen: Felder wachsen mit, Kästchen und Tabellen behalten ihre Größe, Rückgängig stellt alles her
+      const plsBig = await insertLeanVia("Problemlösungsstory mit N5W-Baum");
+      const geo = () =>
+        e.evaluate((fid) => {
+          const all = window.__tb.api.getSceneElements();
+          const f = all.find((x) => x.id === fid);
+          const sec = all.filter((x) => x.frameId === fid && x.locked && x.type === "rectangle").sort((a, b) => b.width * b.height - a.width * a.height)[0];
+          const root = all.find((x) => x.frameId === fid && x.type === "text" && x.text === "Problem");
+          const box = all.find((x) => x.id === root.containerId);
+          const cell = all.find((x) => x.frameId === fid && x.customData && x.customData.tb === "table" && x.type === "rectangle");
+          return {
+            f: [f.x, f.y, f.width, f.height].map(Math.round),
+            secW: Math.round(sec.width),
+            boxW: Math.round(box.width),
+            boxRel: [(box.x - f.x) / f.width, (box.y - f.y) / f.height].map((v) => Math.round(v * 100)),
+            cellW: Math.round(cell.width),
+            outside: all.filter((x) => x.customData && x.customData.tpl === fid && x.frameId !== fid).length,
+          };
+        }, plsBig);
+      const g0 = await geo();
+      const z0 = await e.evaluate(() => window.__tb.api.getAppState().zoom.value);
+      const corner = await sceneToClient(e, g0.f[0] + g0.f[2], g0.f[1] + g0.f[3]);
+      await e.mouse.move(corner.x + 2, corner.y + 2);
+      await e.mouse.down();
+      await e.mouse.move(corner.x + 160, corner.y + 40, { steps: 10 });
+      await e.mouse.up();
+      await sleep(500);
+      const g1 = await geo();
+      const grow = g1.f[2] / g0.f[2];
+      check(
+        grow > 1.2 && Math.abs(g1.secW / g0.secW - grow) < 0.05 && g1.boxW === g0.boxW && g1.cellW === g0.cellW && Math.abs(g1.boxRel[0] - g0.boxRel[0]) <= 1 && g1.outside === 0,
+        "Vorlagen-Rahmen größer ziehen: Felder wachsen mit, Kästchen/Tabelle wandern anteilig mit",
+        JSON.stringify({ z0, g0, g1 }),
+      );
+      await e.keyboard.press("Control+z");
+      await sleep(500);
+      const g2 = await geo();
+      check(g2.f.join() === g0.f.join() && g2.secW === g0.secW, "Rückgängig nach Größenänderung stellt die Vorlage wieder her", JSON.stringify(g2));
+      }
+
+      // Pfeil ins Leere ziehen: Formauswahl statt stur derselben Form
+      {
+        await blank();
+        await e.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: 30000, scrollY: 30000, zoom: { value: 1 } } }));
+        await e.locator(".toolbar").getByRole("button", { name: "Formen" }).click();
+        await e.getByRole("menuitem", { name: "Prozess", exact: true }).click();
+        await sleep(400);
+        const dot = await e.locator(".connect-dot").nth(1).boundingBox();
+        await e.mouse.move(dot.x + 12, dot.y + 12);
+        await e.mouse.down();
+        await e.mouse.move(dot.x + 260, dot.y + 90, { steps: 10 });
+        await e.mouse.up();
+        await sleep(300);
+        const pickItems = await e.locator(".connect-pick .pick-item").count();
+        await e.locator(".connect-pick").getByRole("menuitem", { name: "Entscheidung" }).click();
+        await sleep(500);
+        const picked = await e.evaluate(() => {
+          const all = window.__tb.api.getSceneElements();
+          const d = all.filter((x) => x.type === "diamond").pop();
+          const arrow = d && all.find((x) => x.type === "arrow" && x.endBinding && x.endBinding.elementId === d.id);
+          return { diamond: !!d, bound: !!arrow, start: arrow && all.find((x) => x.id === arrow.startBinding?.elementId)?.type };
+        });
+        check(pickItems === 10 && picked.diamond && picked.bound && picked.start === "rectangle", "Pfeil ins Leere: Formauswahl, gewählte Raute wird angelegt und verbunden", JSON.stringify({ pickItems, ...picked }));
+        // Escape schließt die Auswahl, ohne etwas anzulegen
+        const before = (await scene()).length;
+        const d2 = await e.locator(".connect-dot").nth(2).boundingBox();
+        await e.mouse.move(d2.x + 12, d2.y + 12);
+        await e.mouse.down();
+        await e.mouse.move(d2.x + 40, d2.y + 220, { steps: 8 });
+        await e.mouse.up();
+        await sleep(200);
+        await e.keyboard.press("Escape");
+        await sleep(300);
+        check((await scene()).length === before && !(await e.locator(".connect-pick").count()), "Formauswahl mit Escape schließen legt nichts an");
+
+        // Linien-Optionen: rechtwinklig, gepunktet, dick, Spitzen, umkehren
+        const arrowId = await e.evaluate(() => {
+          const all = window.__tb.api.getSceneElements();
+          const d = all.filter((x) => x.type === "diamond").pop();
+          const a = all.find((x) => x.type === "arrow" && x.endBinding && x.endBinding.elementId === d.id);
+          window.__tb.api.updateScene({ appState: { selectedElementIds: { [a.id]: true }, selectedGroupIds: {} } });
+          window.__tb.api.scrollToContent([a], { fitToViewport: true, viewportZoomFactor: 0.4, animate: false });
+          return a.id;
+        });
+        await sleep(300);
+        await e.getByRole("radio", { name: "Rechtwinklig" }).click();
+        await e.getByRole("button", { name: "Strichart und Stärke" }).click();
+        await e.getByRole("menuitemradio", { name: "Gepunktet" }).click();
+        await e.getByRole("menuitemradio", { name: "Dick" }).click();
+        await e.keyboard.press("Escape");
+        await e.getByRole("button", { name: "Spitze am Anfang" }).click();
+        await e.getByRole("menuitemradio", { name: "Punkt" }).click();
+        await sleep(200);
+        await e.getByRole("button", { name: "Richtung umkehren" }).click();
+        await sleep(300);
+        const ln = await e.evaluate((id) => {
+          const a = window.__tb.api.getSceneElements().find((x) => x.id === id);
+          const orth = a.points.every((p, i) => i === 0 || p[0] === a.points[i - 1][0] || p[1] === a.points[i - 1][1]);
+          return { style: a.customData.conn.style, orth, n: a.points.length, round: a.roundness, stroke: a.strokeStyle, width: a.strokeWidth, start: a.startArrowhead, end: a.endArrowhead };
+        }, arrowId);
+        check(
+          ln.style === "elbow" && ln.orth && ln.n >= 3 && ln.round === null && ln.stroke === "dotted" && ln.width === 4 && ln.start === "arrow" && ln.end === "circle",
+          "Linien-Optionen: rechtwinklig, gepunktet, dick, Spitzen wählen und Richtung umkehren",
+          JSON.stringify(ln),
+        );
+
+        // „Alles anzeigen“ neben dem Zoom
+        await e.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: 99999, scrollY: 99999, zoom: { value: 3 } } }));
+        await e.locator(".zoom-fit").click();
+        await sleep(600);
+        const fit = await e.evaluate(() => {
+          const st = window.__tb.api.getAppState();
+          const els = window.__tb.api.getSceneElements();
+          const x1 = Math.min(...els.map((x) => x.x));
+          const y1 = Math.min(...els.map((x) => x.y));
+          const x2 = Math.max(...els.map((x) => x.x + x.width));
+          const y2 = Math.max(...els.map((x) => x.y + x.height));
+          const cx = -st.scrollX + st.width / 2 / st.zoom.value;
+          const cy = -st.scrollY + st.height / 2 / st.zoom.value;
+          const span = Math.max(x2 - x1, y2 - y1);
+          return { zoom: st.zoom.value, off: Math.round((Math.hypot(cx - (x1 + x2) / 2, cy - (y1 + y2) / 2) / span) * 100) };
+        });
+        check(fit.zoom < 3 && fit.off <= 5, "Knopf „Alles anzeigen“ zoomt auf den ganzen Inhalt (Mitte des Boards in der Bildmitte)", JSON.stringify(fit));
+
+        // Post-it: ein Klick öffnet die Farbauswahl (legt noch nichts an)
+        const count0 = (await scene()).length;
+        await e.locator(".toolbar").getByRole("button", { name: "Post-it", exact: true }).click();
+        const postitMenu = await e.evaluate(() => document.querySelectorAll(".postit-palette .dock-swatch").length);
+        await e.keyboard.press("Escape");
+        check(postitMenu === 8 && (await scene()).length === count0, "Post-it-Knopf: ein Klick öffnet die Farbauswahl", JSON.stringify({ postitMenu }));
+
+        // Wertstrom-Gerüst in mittlerer Größe
+        await blank();
+        await e.locator(".toolbar").getByRole("button", { name: "Wertstromanalyse" }).click();
+        const vsmCards = await e.locator(".vsm-template-card").count();
+        await e.getByRole("menuitem", { name: /Ist-Wertstrom mittel/ }).click();
+        await sleep(800);
+        const vsmMid = await e.evaluate(() => {
+          const els = window.__tb.api.getSceneElements().filter((x) => x.customData && x.customData.tb === "vsm");
+          return { proc: els.filter((x) => x.customData.kind === "process" && x.type === "rectangle").length, dlz: els.some((x) => x.type === "text" && x.text.startsWith("DLZ\n7,5 T")) };
+        });
+        check(vsmCards === 3 && vsmMid.proc >= 4 && vsmMid.dlz, "Wertstrom: Gerüst klein/mittel/groß wählbar, mittel mit 4 Prozessen und passender Zeitlinie", JSON.stringify({ vsmCards, ...vsmMid }));
       }
 
       check(e.errors.length === 0, "Keine Browser-Fehler beim Formen-und-Text-Board", e.errors.slice(0, 3).join(" | "));

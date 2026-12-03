@@ -32,7 +32,9 @@ import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/po
 import { insertTable, isTableCell, parseTsv, tableIdOf } from "../tools/table";
 import { insertVsmSymbol, insertVsmTemplate } from "../tools/vsm";
 import { insertLean } from "../tools/lean";
+import { connectElements } from "../tools/connectors";
 import { useLeanFrames } from "../board/useLeanFrames";
+import { ZoomFit } from "../board/ZoomFit";
 
 const STATUS_TEXT: Record<CollabStatus, string> = {
   connecting: "Verbinde …",
@@ -201,6 +203,7 @@ export default function BoardPage() {
           insertFiles: (files: File[]) => insertFiles(context, files),
           insertTable: (rows?: string[][], x?: number, y?: number) => insertTable(excalidraw, rows, x !== undefined && y !== undefined ? { x, y } : undefined),
           convertToExcalidrawElements,
+          connect: (from: string, to: string, opts?: Parameters<typeof connectElements>[3]) => connectElements(excalidraw, from, to, opts),
         };
       }
     } catch {
@@ -291,6 +294,7 @@ export default function BoardPage() {
 
         <PresenceTags api={excalidraw} />
         {editable && <ConnectHandles api={excalidraw} />}
+        <ZoomFit api={excalidraw} />
         {editable && <SnapPoints api={excalidraw} />}
         <ReactionLayer api={collab.loaded ? excalidraw : null} wrapperRef={wrapperRef} meId={me.id} hoverAdd={!editable} onReact={collab.react} />
 
@@ -351,7 +355,7 @@ export default function BoardPage() {
             onTable={() => void addTable()}
             onVsm={(kind) => {
               if (!excalidraw) return;
-              void (kind === "template" ? insertVsmTemplate(excalidraw) : insertVsmSymbol(excalidraw, kind));
+              void (typeof kind === "object" ? insertVsmTemplate(excalidraw, kind.template) : insertVsmSymbol(excalidraw, kind));
             }}
             onLean={(kind) => void insertLean(excalidraw, kind)}
           />

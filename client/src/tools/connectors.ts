@@ -2,7 +2,7 @@ import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { anchorPoint, autoAnchor, branchPoints, centerOf, curvePoints, toLinear, type Bend, type Fraction, type Pt } from "./geometry";
+import { anchorPoint, autoAnchor, branchPoints, centerOf, curvePoints, elbowPoints, toLinear, type Bend, type Fraction, type Pt } from "./geometry";
 import { isTableCell } from "./table";
 
 /**
@@ -15,7 +15,7 @@ import { isTableCell } from "./table";
 
 type El = ExcalidrawElement;
 export type AnchorSpec = Fraction | "auto";
-export type ConnStyle = "curve" | "straight" | "branch" | "manual";
+export type ConnStyle = "curve" | "straight" | "elbow" | "branch" | "manual";
 
 export interface Conn {
   s?: AnchorSpec | null;
@@ -80,6 +80,7 @@ export function routeOf(arrow: El, byId: Map<string, El>): Pt[] | null {
   const p3 = e?.p ?? current[current.length - 1]!;
   if (style === "manual") return [p0, ...current.slice(1, -1), p3];
   if (style === "straight") return [p0, p3];
+  if (style === "elbow") return elbowPoints(p0, s?.n ?? null, p3, e?.n ?? null);
   if (branch) return branchPoints(p0, p3);
   return curvePoints(p0, s?.n ?? null, p3, e?.n ?? null, conn.bend);
 }

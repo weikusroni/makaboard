@@ -2097,17 +2097,20 @@ table.members select {
 .tool-slot {
   position: relative;
 }
-.tool-more {
+/* Knöpfe mit Auswahl: kleines Dreieck als Hinweis – geklickt wird der ganze Knopf */
+.tool-btn.has-menu::after {
+  content: "";
   position: absolute;
-  right: 1px;
-  bottom: 1px;
-  width: 10px;
-  height: 10px;
-  padding: 0;
-  border: 0;
-  background: linear-gradient(135deg, transparent 50%, #9a978d 50%);
-  border-radius: 0 0 6px 0;
-  cursor: pointer;
+  right: 4px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-bottom: 5px solid #9a978d;
+  pointer-events: none;
+}
+.tool-btn.open {
+  background: var(--surface-hover);
 }
 .tool-postit {
   width: 22px;
@@ -2132,11 +2135,19 @@ table.members select {
   display: flex;
   gap: 2px;
 }
-.tool-flyout.swatches {
+.tool-flyout.postit-palette {
+  width: 248px;
+  padding: 12px;
+}
+.postit-grid {
   display: grid;
-  grid-template-columns: repeat(4, 30px);
-  gap: 8px;
-  padding: 10px;
+  grid-template-columns: repeat(4, 44px);
+  gap: 12px;
+  padding: 2px 4px 4px;
+}
+.postit-grid .dock-swatch {
+  width: 44px;
+  height: 44px;
 }
 .tool-flyout.vsm-palette {
   top: auto;
@@ -2154,8 +2165,8 @@ table.members select {
 }
 .vsm-icon {
   flex: none;
-  width: 46px;
-  height: 30px;
+  width: 54px;
+  height: 36px;
 }
 .vsm-icon svg,
 .shape-icon svg {
@@ -2164,8 +2175,12 @@ table.members select {
   height: 100%;
 }
 .tool-flyout.shape-palette {
-  width: 318px;
-  padding: 10px;
+  width: 392px;
+  padding: 12px;
+}
+.shape-palette .palette-row .tool-btn {
+  width: 48px;
+  height: 48px;
 }
 .palette-title {
   padding: 2px 4px 6px;
@@ -2201,14 +2216,14 @@ table.members select {
 }
 .shape-icon {
   display: block;
-  width: 50px;
-  height: 32px;
+  width: 60px;
+  height: 40px;
 }
 .shape-label {
-  max-width: 70px;
+  max-width: 86px;
   overflow-wrap: break-word;
   hyphens: manual;
-  font: 500 11px/1.2 var(--font-ui);
+  font: 500 12px/1.2 var(--font-ui);
   color: var(--ink-soft);
   text-align: center;
 }
@@ -2227,9 +2242,9 @@ table.members select {
 }
 .tool-flyout.pen-palette {
   display: grid;
-  gap: 10px;
-  width: 236px;
-  padding: 10px;
+  gap: 12px;
+  width: 284px;
+  padding: 12px;
 }
 .pen-kinds {
   display: grid;
@@ -2240,12 +2255,12 @@ table.members select {
   display: grid;
   justify-items: center;
   gap: 4px;
-  padding: 8px 4px 6px;
+  padding: 10px 4px 8px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 10px;
   background: transparent;
   color: var(--ink);
-  font: 500 11px var(--font-ui);
+  font: 600 12.5px var(--font-ui);
   cursor: pointer;
 }
 .pen-kind:hover {
@@ -2264,8 +2279,8 @@ table.members select {
 .pen-size {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -2282,8 +2297,8 @@ table.members select {
   background: var(--blue-tint);
 }
 .pen-color {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgba(35, 36, 39, 0.12);
@@ -2416,15 +2431,291 @@ table.members select {
   }
 }
 
-/* Lean-Werkzeuge */
-.lean-palette { width: 300px; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
-/* Knopf sitzt unten in der Leiste: Menü wächst nach oben und bleibt im Bild */
-.tool-flyout.lean-palette { top: auto; bottom: -6px; max-height: calc(100vh - 32px); overflow-y: auto; transform-origin: 0 100%; }
-.lean-item {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
-  padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; color: inherit;
+/* Lean-Werkzeuge: betonter Knopf (Fuchs-Orange) und Menü mit Vorschaubildern */
+.tool-btn.lean-tool {
+  width: 44px;
+  height: 54px;
+  margin: 4px 0 2px;
+  align-content: center;
+  gap: 1px;
+  border-radius: 12px;
+  background: var(--fox);
+  color: #fff;
+  box-shadow:
+    0 1px 2px rgba(180, 70, 0, 0.35),
+    0 8px 16px -8px rgba(253, 96, 1, 0.7);
 }
-.lean-item:hover { background: rgba(0, 0, 0, 0.05); }
-.lean-item:active { transform: scale(0.98); transition: transform 100ms ease-out; }
-.lean-label { font-size: 14px; font-weight: 600; }
-.lean-hint { font-size: 12px; color: #6b6f76; }
+.tool-btn.lean-tool:hover {
+  background: #ec5900;
+}
+.tool-btn.lean-tool.open {
+  background: #cf4e00;
+}
+.tool-btn.lean-tool.has-menu::after {
+  border-bottom-color: rgba(255, 255, 255, 0.85);
+}
+.lean-tool-label {
+  font: 750 10.5px/1 var(--font-ui);
+  letter-spacing: 0.03em;
+}
+.tool-flyout.lean-palette {
+  top: auto;
+  bottom: -6px;
+  width: 612px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 12px;
+  transform-origin: 0 100%;
+}
+.lean-head {
+  display: grid;
+  gap: 2px;
+  padding: 2px 6px 10px;
+}
+.lean-head-title {
+  font: 700 16px/1.2 var(--font-ui);
+  letter-spacing: -0.01em;
+}
+.lean-head-sub {
+  font: 500 12px/1.3 var(--font-ui);
+  color: var(--muted);
+}
+.lean-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.lean-singles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.lean-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.lean-item:hover,
+.lean-item:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+.lean-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.lean-item:active {
+  transform: scale(0.98);
+  transition: transform 100ms ease-out;
+}
+.lean-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 11;
+  margin-bottom: 4px;
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  overflow: hidden;
+}
+.lean-item.single .lean-thumb {
+  aspect-ratio: 16 / 8;
+}
+.lean-thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+}
+.lean-label {
+  font: 650 13px/1.25 var(--font-ui);
+}
+.lean-hint {
+  font: 500 11.5px/1.3 var(--font-ui);
+  color: var(--muted);
+}
+
+/* Schnellauswahl am Pfeilende: was soll dort entstehen? (öffnet am Loslasspunkt, wie in Miro) */
+.connect-pick {
+  position: absolute;
+  z-index: 6;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(5, 66px);
+  gap: 4px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  transform-origin: 0 0;
+  animation: pop-in 0.14s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.pick-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 66px;
+  padding: 8px 2px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.pick-item:hover,
+.pick-item:focus-visible {
+  background: rgba(0, 0, 0, 0.05);
+  outline: none;
+}
+.pick-item:active {
+  transform: scale(0.96);
+  transition: transform 100ms ease-out;
+}
+.pick-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 30px;
+}
+.pick-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.pick-label {
+  max-width: 64px;
+  font: 500 11px/1.15 var(--font-ui);
+  text-align: center;
+  hyphens: manual;
+}
+.pick-postit {
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  background: #fff3bf;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.same-icon {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+/* „Alles anzeigen“ neben Zoom und Rückgängig */
+.zoom-fit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-left: 8px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: 600 13px var(--font-ui);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.zoom-fit:hover {
+  background: var(--surface-hover);
+}
+.zoom-fit:active {
+  transform: scale(0.96);
+  transition: transform 100ms ease-out;
+}
+.zoom-fit:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Linien-Optionen in der Kontextleiste */
+.bar-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.bar-seg {
+  display: inline-flex;
+  gap: 2px;
+}
+.bar-pop-title {
+  padding: 4px 8px 2px;
+  font: 650 11.5px/1.2 var(--font-ui);
+  color: var(--muted);
+}
+.bar-pop-row,
+.bar-pop-heads {
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  gap: 2px;
+  padding: 2px 2px 6px;
+}
+.bar-pop-item.icon {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+}
+
+/* Wertstrom-Gerüste mit Vorschau (klein, mittel, groß) */
+.vsm-palette > .vsm-group-title {
+  grid-column: 1 / -1;
+}
+.vsm-templates {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.vsm-template-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.vsm-template-card:hover,
+.vsm-template-card:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+.vsm-template-card:active {
+  transform: scale(0.98);
+  transition: transform 100ms ease-out;
+}
+.vsm-template-thumb {
+  display: block;
+  width: 100%;
+  height: 84px;
+  overflow: hidden;
+  margin-bottom: 4px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.vsm-template-thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

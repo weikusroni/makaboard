@@ -18,12 +18,13 @@ import { buildTable } from "./table";
 type El = ExcalidrawElement;
 type Skeleton = Parameters<typeof convertToExcalidrawElements>[0] extends readonly (infer T)[] | null | undefined ? T : never;
 
-export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "makigami" | "prozesslandkarte" | "n5w" | "ishikawa";
+export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "dmaic" | "makigami" | "prozesslandkarte" | "n5w" | "ishikawa";
 
 export const LEAN_ITEMS: { kind: LeanKind; label: string; hint: string }[] = [
-  { kind: "pls-n5w", label: "Problemlösungsstory mit N5W-Baum", hint: "4 Felder, Ursachen mit Warum-Fragen" },
-  { kind: "pls-ishikawa", label: "Problemlösungsstory mit Ishikawa", hint: "4 Felder, Ursachen mit 6M-Fischgräte" },
-  { kind: "kata", label: "Kata-Storyboard", hint: "Ziel, Ist, Hindernisse, Experimente, Coaching-Fragen" },
+  { kind: "pls-n5w", label: "Problemlösungsstory mit N5W-Baum", hint: "PLS mit 5×Warum" },
+  { kind: "pls-ishikawa", label: "Problemlösungsstory mit Ishikawa", hint: "PLS mit 6M-Fischgräte" },
+  { kind: "kata", label: "Kata-Storyboard", hint: "Ziel, Ist, Hindernisse, Coaching-Fragen" },
+  { kind: "dmaic", label: "DMAIC", hint: "Hypothese, messen, analysieren, verbessern, kontrollieren – in Runden" },
   { kind: "makigami", label: "Makigami", hint: "Schwimmbahnen je Stelle, Zeiten, Probleme, Ideen" },
   { kind: "prozesslandkarte", label: "Prozesslandkarte", hint: "Führungs-, Kern- und Unterstützungsprozesse" },
   { kind: "n5w", label: "N5W-Baum", hint: "einzeln" },
@@ -39,6 +40,9 @@ const PROBLEM = "#ffe3e3";
 const CAUSE = "#fff3bf";
 const CARD = "#fff9db";
 const FONT = FONT_FAMILY.Nunito;
+const BOLD = 101; // Nunito fett (eigene Schriftvariante, siehe textstyle.ts)
+const ACCENT = "#d9480f";
+const ACCENT_SOFT = "#fff4e6";
 
 type LinkStyle = "branch" | "straight" | "curve";
 
@@ -56,16 +60,62 @@ class Builder {
   }
 
   /** Feld: Fläche mit Rand (gesperrt). */
-  field(x: number, y: number, w: number, h: number, opts: { bg?: string; dashed?: boolean } = {}) {
+  field(x: number, y: number, w: number, h: number, opts: { bg?: string; dashed?: boolean; stroke?: string; width?: number } = {}) {
     return this.add(
-      { type: "rectangle", x, y, width: w, height: h, strokeColor: LINE, backgroundColor: opts.bg ?? FIELD, fillStyle: "solid", strokeWidth: 1, strokeStyle: opts.dashed ? "dashed" : "solid", roundness: null },
+      {
+        type: "rectangle",
+        x,
+        y,
+        width: w,
+        height: h,
+        strokeColor: opts.stroke ?? LINE,
+        backgroundColor: opts.bg ?? FIELD,
+        fillStyle: "solid",
+        strokeWidth: opts.width ?? 1,
+        strokeStyle: opts.dashed ? "dashed" : "solid",
+        roundness: null,
+      },
       true,
     );
   }
 
+  /** Gesperrtes Feld mit mittig gesetztem Text (z. B. Spaltenköpfe, Pfeilköpfe). */
+  label(x: number, y: number, w: number, h: number, text: string, opts: { bg?: string; stroke?: string; color?: string; size?: number; bold?: boolean; round?: boolean } = {}) {
+    return this.add(
+      {
+        type: "rectangle",
+        x,
+        y,
+        width: w,
+        height: h,
+        strokeColor: opts.stroke ?? "transparent",
+        backgroundColor: opts.bg ?? "transparent",
+        fillStyle: "solid",
+        strokeWidth: 1,
+        roundness: opts.round ? { type: 3 } : null,
+        label: { text, fontSize: opts.size ?? 16, fontFamily: opts.bold ? BOLD : FONT, strokeColor: opts.color ?? INK },
+      },
+      true,
+    );
+  }
+
+  /** Geschlossene Fläche aus Punkten (gesperrt), z. B. Chevrons. */
+  poly(x: number, y: number, pts: [number, number][], opts: { bg?: string; stroke?: string } = {}) {
+    const all = [...pts, pts[0]!];
+    return this.add(
+      { type: "line", x: x + pts[0]![0], y: y + pts[0]![1], points: all.map(([px, py]) => [px - pts[0]![0], py - pts[0]![1]]), strokeColor: opts.stroke ?? INK, backgroundColor: opts.bg ?? "transparent", fillStyle: "solid", strokeWidth: 1, roundness: null },
+      true,
+    );
+  }
+
+  /** Waagerechte Linie (gesperrt), z. B. Schreiblinie oder Abschnittsstrich. */
+  hline(x: number, y: number, w: number, opts: { color?: string; width?: number } = {}) {
+    return this.add({ type: "line", x, y, points: [[0, 0], [w, 0]], strokeColor: opts.color ?? "#d6d3c9", strokeWidth: opts.width ?? 1, roundness: null }, true);
+  }
+
   /** Text; gesperrt = Überschrift/Hilfe, sonst zum Ausfüllen. */
-  text(x: number, y: number, value: string, opts: { size?: number; color?: string; locked?: boolean } = {}) {
-    return this.add({ type: "text", x, y, text: value, fontSize: opts.size ?? 16, fontFamily: FONT, strokeColor: opts.color ?? INK, textAlign: "left" }, opts.locked ?? true);
+  text(x: number, y: number, value: string, opts: { size?: number; color?: string; locked?: boolean; bold?: boolean } = {}) {
+    return this.add({ type: "text", x, y, text: value, fontSize: opts.size ?? 16, fontFamily: opts.bold ? BOLD : FONT, strokeColor: opts.color ?? INK, textAlign: "left" }, opts.locked ?? true);
   }
 
   /** Feld mit Überschrift und Hilfstext; gibt die Oberkante des freien Bereichs zurück. */
@@ -81,7 +131,7 @@ class Builder {
   }
 
   /** Kästchen mit Text (frei: verschieben, verbinden, lostippen). */
-  box(x: number, y: number, w: number, h: number, label: string, bg = FIELD) {
+  box(x: number, y: number, w: number, h: number, label: string, bg = FIELD, size = 16) {
     return this.add(
       {
         type: "rectangle",
@@ -94,7 +144,7 @@ class Builder {
         fillStyle: "solid",
         strokeWidth: 2,
         roundness: { type: 3 },
-        label: { text: label, fontSize: 16, fontFamily: FONT, strokeColor: INK },
+        label: { text: label, fontSize: size, fontFamily: FONT, strokeColor: INK },
       },
       false,
     );
@@ -102,6 +152,14 @@ class Builder {
 
   line(x: number, y: number, dx: number, dy: number, width = 2) {
     return this.add({ type: "line", x, y, points: [[0, 0], [dx, dy]], strokeColor: INK, strokeWidth: width, roundness: null }, true);
+  }
+
+  /** Gesperrter Pfeil entlang von Punkten (relativ zu x/y). */
+  arrow(x: number, y: number, pts: [number, number][], opts: { color?: string; width?: number } = {}) {
+    return this.add(
+      { type: "arrow", x, y, points: pts, strokeColor: opts.color ?? INK, strokeWidth: opts.width ?? 3, roundness: null, startArrowhead: null, endArrowhead: "triangle" },
+      true,
+    );
   }
 
   link(from: string, to: string, style: LinkStyle = "branch") {
@@ -174,89 +232,151 @@ function header(b: Builder, x: number, y: number, title: string, fields: [string
   }
 }
 
+/**
+ * Problemlösungs-Story (PLS) wie die Papiervorlage (Hochformat, B1-Verhältnis):
+ * Kopf mit Thema/Bereich, Ziel, Name/Team, Moderator, Datum, PLS-Nr.; Felder im Uhrzeigersinn:
+ * 1 Problemdarstellung (oben links), 2 Problemursache (oben rechts, groß), 3 Maßnahmen (unten rechts), 4 Wirksamkeit (unten links).
+ */
 function pls(cause: "n5w" | "ishikawa"): Layout {
   const W = 1800;
-  const QW = W / 2;
-  const QH = 620;
-  const HH = 110;
+  const H = 2580;
+  const TITLE = 110;
+  const HEADH = 130;
+  const FOOT = 50;
+  const LW = 600;
+  const QH = (H - TITLE - HEADH - FOOT) / 2;
+  const SH = 64;
   return {
     name: "Problemlösungsstory",
     width: W,
-    height: HH + 2 * QH,
+    height: H,
     build: (b, x, y) => {
-      header(b, x, y, "Problemlösungsstory", [["Thema", 600, "Thema eintragen"], ["Verantwortlich", 240, "Name"], ["Team", 220, "Namen"], ["Datum", 180, "TT.MM.JJJJ"]]);
-      const y1 = y + HH;
-      const y2 = y1 + QH;
-
-      // 1 Problem
-      let t = b.section(x, y1, QW, QH, "1  Problem beschreiben", "Was genau ist das Problem? Wo, wann, wie oft, wie viel? Mit Zahlen und Fakten vom Ort des Geschehens.\nAbweichung = Soll minus Ist. Erst den Kunden schützen, dann Ursachen suchen.");
-      const half = (QW - 60) / 2;
-      const boxH = (y1 + QH - 20 - t - 20) * 0.62;
-      b.field(x + 20, t, half, boxH, { dashed: true });
-      b.text(x + 34, t + 10, "Ist-Zustand", { size: 16, color: MUTED });
-      b.field(x + 40 + half, t, half, boxH, { dashed: true });
-      b.text(x + 54 + half, t + 10, "Soll-Zustand / Ziel", { size: 16, color: MUTED });
-      t += boxH + 20;
-      b.field(x + 20, t, QW - 40, y1 + QH - 20 - t, { dashed: true });
-      b.text(x + 34, t + 10, "Sofortmaßnahme", { size: 16, color: MUTED });
-
-      // 2 Ursachen
-      const causeHint =
-        cause === "n5w"
-          ? "Je Ast „Warum?“ fragen, bis die Grundursache feststeht – jede Antwort vor Ort oder mit Daten prüfen.\nKästchen anklicken und lostippen; neuer Ast: Punkt am Kästchen ins Leere ziehen."
-          : "Mögliche Ursachen als Post-its an die passende Gräte kleben, dann die wahrscheinlichsten prüfen.\nÜberschriften lassen sich ändern (anklicken und lostippen)."
-      t = b.section(x + QW, y1, QW, QH, "2  Ursachen finden", causeHint);
-      if (cause === "n5w") n5wTree(b, x + QW + 24, t + 10, QW - 48, y1 + QH - 24 - t - 10);
-      else ishikawa(b, x + QW + 24, t + 6, QW - 48, y1 + QH - 24 - t - 6);
-
-      // 3 Maßnahmen
-      t = b.section(x, y2, QW, QH, "3  Maßnahmen festlegen", "Je Grundursache mindestens eine Abstellmaßnahme – mit Verantwortlichem und Termin.\nTab springt in der Tabelle weiter, am Ende entsteht eine neue Zeile.");
-      const table = buildTable(
-        [["Nr.", "Maßnahme", "Wer", "Bis wann", "Status"], ["1", "", "", "", ""], ["2", "", "", "", ""], ["3", "", "", "", ""], ["4", "", "", "", ""]],
-        x + 20,
-        t,
-        [60, 420, 140, 120, 120],
-      );
-
-      // 4 Wirksamkeit
-      t = b.section(x + QW, y2, QW, QH, "4  Wirksamkeit prüfen und absichern", "Ziel erreicht? Kennzahl vorher und nachher vergleichen. Wirkt es dauerhaft?\nStandard anpassen, schulen, auf ähnliche Stellen übertragen.");
-      const cw = (QW - 60) / 2;
-      const ch = (y2 + QH - 20 - t - 20) / 2;
-      const cells: [string, number, number][] = [
-        ["Ergebnis (vorher / nachher)", 0, 0],
-        ["Standard angepasst, geschult", 1, 0],
-        ["Übertragen auf …", 0, 1],
-        ["Was haben wir gelernt?", 1, 1],
+      b.field(x, y, W, TITLE);
+      b.text(x + 32, y + 28, "Problemlösungs-Story (PLS)", { size: 44, bold: true });
+      const head: [string, string][][] = [
+        [["Thema / Bereich:", "Thema eintragen"], ["Ziel:", "Ziel eintragen"]],
+        [["Name / Team:", "Namen"], ["Moderator:", "Name"]],
+        [["Datum:", "TT.MM.JJJJ"], ["PLS-Nr.:", "Nr."]],
       ];
-      for (const [label, cx, cy] of cells) {
-        const fx = x + QW + 20 + cx * (cw + 20);
-        const fy = t + cy * (ch + 20);
-        b.field(fx, fy, cw, ch, { dashed: true });
-        b.text(fx + 14, fy + 10, label, { size: 16, color: MUTED });
+      const hy = y + TITLE;
+      head.forEach((rows, i) => {
+        const cx = x + i * 600;
+        b.field(cx, hy, 600, HEADH, { bg: HEAD });
+        rows.forEach(([label, ph], r) => {
+          const ry = hy + 16 + r * 56;
+          b.text(cx + 18, ry + 10, label, { size: 15, bold: true });
+          b.text(cx + 178, ry + 4, ph, { size: 20, locked: false });
+          b.hline(cx + 178, ry + 40, 600 - 178 - 20);
+        });
+      });
+      const y1 = hy + HEADH;
+      const y2 = y1 + QH;
+      const section = (sx: number, sy: number, sw: number, title: string) => {
+        b.field(sx, sy, sw, QH, { stroke: "#8f8b80" });
+        b.text(sx + 22, sy + 16, title, { size: 28, bold: true, color: ACCENT });
+        b.hline(sx, sy + SH, sw, { color: ACCENT, width: 3 });
+        return sy + SH;
+      };
+
+      // 1 Problemdarstellung
+      let t = section(x, y1, LW, "1. Problemdarstellung");
+      const prompts = ["Beschreibung des Ist-Zustandes", "Was ist das Problem?", "Wo liegen die Schwerpunkte?", "Warum ist es ein Problem?", "Welche Folgen hat das Problem?"];
+      const ph = (QH - SH - 24) / prompts.length;
+      prompts.forEach((p, i) => {
+        const py = t + 16 + i * ph;
+        b.text(x + 24, py, p, { size: 18, bold: true });
+        for (let l = 0; l < 3; l++) b.hline(x + 24, py + 52 + l * 34, LW - 48);
+      });
+
+      // 2 Problemursache
+      const rx = x + LW;
+      const RW = W - LW;
+      t = section(rx, y1, RW, cause === "n5w" ? "2. Problemursache · 5×Warum" : "2. Problemursache · Ishikawa (6 M)");
+      const gx = rx + 24;
+      const gw = RW - 48;
+      if (cause === "n5w") {
+        const rootW = 170;
+        const gap = 14;
+        const cw = (gw - rootW - gap) / 5;
+        const colX = [gx, ...[0, 1, 2, 3, 4].map((i) => gx + rootW + gap + i * cw)];
+        const colW = [rootW, cw, cw, cw, cw, cw];
+        b.label(gx, t + 20, rootW, 56, "Grund-\nproblem", { stroke: INK, bg: FIELD, bold: true, round: true, size: 17 });
+        for (let i = 1; i <= 5; i++) b.label(colX[i]!, t + 20, cw, 56, `Warum ${i}`, { stroke: LINE, bg: ACCENT_SOFT, color: "#a33a0a", bold: true, size: 17 });
+        const areaY = t + 92;
+        const areaH = y1 + QH - 24 - areaY;
+        b.field(gx, areaY, gw, areaH, { bg: "transparent", dashed: true });
+        n5wGrid(b, colX, colW, areaY + 20, areaH - 40);
+      } else {
+        const areaY = t + 24;
+        b.field(gx, areaY, gw, y1 + QH - 24 - areaY, { bg: "transparent", dashed: true });
+        ishikawa(b, gx + 30, areaY + 30, gw - 60, y1 + QH - 24 - areaY - 60);
       }
+
+      // 4 Wirksamkeitsüberprüfung (unten links)
+      t = section(x, y2, LW, "4. Wirksamkeitsüberprüfung");
+      b.text(x + 24, t + 16, "Vergleich Soll- / Ist-Zustand", { size: 15, color: MUTED });
+      const checks = ["Prüfdatum:", "Kriterium / KPI:", "Ergebnis:", "Haben die Maßnahmen zum Erfolg geführt?"];
+      checks.forEach((c, i) => {
+        const cy = t + 52 + i * 64;
+        b.text(x + 24, cy, c, { size: 18, bold: true });
+        b.hline(x + 24, cy + 48, LW - 48);
+      });
+      const wy = t + 52 + checks.length * 64 + 8;
+      b.text(x + 24, wy, "Wirksam?", { size: 18, bold: true });
+      b.field(x + 140, wy, 28, 28, { stroke: INK });
+      b.text(x + 178, wy, "Ja", { size: 18 });
+      b.field(x + 240, wy, 28, 28, { stroke: INK });
+      b.text(x + 278, wy, "Nein", { size: 18 });
+      const vy = wy + 60;
+      b.field(x + 24, vy, LW - 48, y2 + QH - 24 - vy, { bg: "transparent", dashed: true });
+      b.text(x + 40, vy + 14, "Vorher / nachher: Kennzahl, Diagramm oder Foto", { size: 15, color: MUTED });
+
+      // 3 Maßnahmen (unten rechts)
+      t = section(rx, y2, RW, "3. Maßnahmen");
+      const rows: string[][] = [["Nr.", "Maßnahme", "Wer", "Bis wann", "Status"]];
+      for (let i = 1; i <= 12; i++) rows.push([String(i), "", "", "", ""]);
+      const table = buildTable(rows, gx, t + 20, [60, gw - 60 - 3 * 140, 140, 140, 140], { rowH: Math.floor((QH - SH - 20 - 24 - 40) / 12) });
+
+      // Fußzeile
+      b.label(x, y + H - FOOT, W, FOOT, "PLS – Problem messbar und sichtbar machen · Konzentriere dich auf ein Thema, das du selbst verbessern kannst", { color: MUTED, size: 15 });
       return table;
     },
   };
 }
 
+/** 5×Warum-Raster: Grundproblem in der ersten Spalte, zwei Äste mit je fünf Antworten in den Warum-Spalten. */
+function n5wGrid(b: Builder, colX: number[], colW: number[], y: number, h: number) {
+  const bh = 100;
+  const pad = 12;
+  const root = b.box(colX[0]! + pad / 2, y + h / 2 - bh / 2, colW[0]! - pad, bh, "Problem", PROBLEM, 18);
+  for (const f of [0.22, 0.78]) {
+    let prev = root;
+    for (let c = 1; c <= 5; c++) {
+      const id = b.box(colX[c]! + pad, y + h * f - bh / 2, colW[c]! - 2 * pad, bh, "weil …", c === 5 ? CAUSE : FIELD, 18);
+      b.link(prev, id);
+      prev = id;
+    }
+  }
+}
+
+// Die fünf Fragen der Coaching-Kata (nach Mike Rother, „Toyota Kata“), eigene Formulierung
 const COACHING = [
-  "Coaching-Fragen",
+  "Die fünf Coaching-Fragen",
   "",
-  "1  Was ist der Zielzustand?",
+  "1  Was ist dein Zielzustand für diesen Prozess?",
   "2  Wie ist der Ist-Zustand jetzt?",
+  "    … und was hast du beim letzten Schritt",
+  "    herausgefunden?",
+  "3  Welche Hindernisse halten dich vom",
+  "    Zielzustand ab? Welche noch?",
+  "    … welches EINE gehst du als Nächstes an?",
+  "    … und was genau ist dabei das Problem?",
+  "4  Was ist deshalb dein nächster Schritt?",
+  "    … und was erwartest du?",
+  "5  Wann schauen wir uns an, was du bei",
+  "    diesem Schritt herausgefunden hast?",
   "",
-  "    Rückblick auf den letzten Schritt:",
-  "    Was hast du zuletzt ausprobiert?",
-  "    Was hast du erwartet?",
-  "    Was ist tatsächlich passiert?",
-  "    Was hast du daraus gelernt?",
-  "",
-  "3  Welche Hindernisse stehen im Weg?",
-  "    An welchem arbeitest du gerade?",
-  "4  Was ist dein nächster Schritt?",
-  "    Was erwartest du davon?",
-  "5  Wann schauen wir uns an,",
-  "    was du dabei gelernt hast?",
+  "Danke für das Gespräch!",
 ].join("\n");
 
 function kata(): Layout {
@@ -288,6 +408,7 @@ function kata(): Layout {
         x + 20,
         t,
         [130, 450, 390, 390, 400],
+        { rowH: 60 },
       );
     },
   };
@@ -409,6 +530,61 @@ function prozesslandkarte(): Layout {
   };
 }
 
+/** DMAIC in Runden: fünf Phasen als Pfeilkette, je Phase Leitfragen und Arbeitsfläche, Rückpfeil „nächste Runde“, Runden-Protokoll. */
+function dmaic(): Layout {
+  const W = 2400;
+  const HH = 110;
+  const CHEV = 110;
+  const COL = 720;
+  const LOOP = 130;
+  const LOG = 380;
+  const phases: { key: string; name: string; sub: string; bg: string; ink: string; hint: string }[] = [
+    { key: "D", name: "Define", sub: "Problem definieren, Hypothese aufstellen", bg: "#e7f5ff", ink: "#1864ab", hint: "Was ist das Problem, für wen, wie groß?\nZiel und Grenzen festlegen.\nHypothese: Wenn wir …, dann …, weil …" },
+    { key: "M", name: "Measure", sub: "Messen bzw. testen", bg: "#ebfbee", ink: "#2b8a3e", hint: "Woran messen wir es? Ausgangswert festhalten.\nDaten sammeln oder Versuch fahren,\num die Hypothese zu testen." },
+    { key: "A", name: "Analyze", sub: "Analysieren", bg: "#fff9db", ink: "#e67700", hint: "Was zeigen die Daten?\nHypothese bestätigt oder widerlegt?\nGrundursache: 5×Warum, Ishikawa." },
+    { key: "I", name: "Improve", sub: "Verbessern", bg: "#fff4e6", ink: "#d9480f", hint: "Lösung klein ausprobieren.\nWirkung gegen den Ausgangswert prüfen.\nWas hat geholfen, was nicht?" },
+    { key: "C", name: "Control", sub: "Kontrollieren, absichern", bg: "#f3f0ff", ink: "#5f3dc4", hint: "Ergebnis absichern: Standard, Schulung,\nKennzahl im Blick behalten.\nWas ist die nächste Hypothese?" },
+  ];
+  return {
+    name: "DMAIC",
+    width: W,
+    height: HH + CHEV + 40 + COL + LOOP + LOG,
+    build: (b, x, y) => {
+      header(b, x, y, "DMAIC", [["Thema", 760, "Thema eintragen"], ["Team", 400, "Namen"], ["Runde", 280, "1"], ["Datum", 400, "TT.MM.JJJJ"]]);
+      const cy = y + HH + 20;
+      const cw = (W - 40) / 5;
+      const notch = 34;
+      phases.forEach((p, i) => {
+        const px = x + 20 + i * cw;
+        const first = i === 0;
+        const pts: [number, number][] = first
+          ? [[0, 0], [cw - 4, 0], [cw - 4 + notch, CHEV / 2], [cw - 4, CHEV], [0, CHEV]]
+          : [[0, 0], [cw - 4, 0], [cw - 4 + notch, CHEV / 2], [cw - 4, CHEV], [0, CHEV], [notch, CHEV / 2]];
+        b.poly(px, cy, pts, { bg: p.bg, stroke: p.ink });
+        b.label(px + (first ? 16 : notch + 8), cy + 14, cw - notch - 40, 44, `${p.key} · ${p.name}`, { size: 26, bold: true, color: p.ink });
+        b.label(px + (first ? 16 : notch + 8), cy + 58, cw - notch - 40, 34, p.sub, { size: 16, color: INK });
+        const colY = cy + CHEV + 20;
+        const t = b.section(px, colY, cw - 8, COL, p.name === "Define" ? "Definieren" : p.name === "Measure" ? "Messen / Testen" : p.name === "Analyze" ? "Analysieren" : p.name === "Improve" ? "Verbessern" : "Kontrollieren", p.hint);
+        b.field(px + 16, t, cw - 40, colY + COL - 16 - t, { bg: "transparent", dashed: true });
+      });
+      // Rückpfeil: von Control zurück zu Define – iterativ weiter
+      const ly = cy + CHEV + 20 + COL;
+      const startX = x + 20 + 4 * cw + (cw - 8) / 2;
+      const endX = x + 20 + (cw - 8) / 2;
+      b.arrow(startX, ly + 4, [[0, 0], [0, 70], [endX - startX, 70], [endX - startX, 0]], { color: "#5f3dc4", width: 3 });
+      b.label(x + W / 2 - 360, ly + 52, 720, 40, "nächste Runde: neue Hypothese – iterativ weiter", { size: 20, bold: true, color: "#5f3dc4", bg: "#f8f9fa" });
+      const t = b.section(x, ly + LOOP, W, LOG, "Runden-Protokoll", "Eine Zeile je Runde: Was haben wir angenommen, was kam heraus, wie geht es weiter?");
+      return buildTable(
+        [["Runde", "Hypothese", "Ergebnis (gemessen)", "Entscheidung / nächster Schritt"], ["1", "", "", ""], ["2", "", "", ""], ["3", "", "", ""], ["4", "", "", ""]],
+        x + 20,
+        t,
+        [100, 760, 760, 740],
+        { rowH: 52 },
+      );
+    },
+  };
+}
+
 function single(kind: "n5w" | "ishikawa"): Layout {
   return {
     name: kind === "n5w" ? "N5W-Baum" : "Ishikawa-Diagramm",
@@ -430,6 +606,8 @@ function layoutOf(kind: LeanKind): Layout {
       return pls("ishikawa");
     case "kata":
       return kata();
+    case "dmaic":
+      return dmaic();
     case "makigami":
       return makigami();
     case "prozesslandkarte":
@@ -489,6 +667,11 @@ export function buildLean(kind: LeanKind, x: number, y: number, existing: readon
 /** Vorlage in der Bildmitte (oder an einem Punkt) einfügen, auswählen und ganz zeigen. */
 export async function insertLean(api: ExcalidrawImperativeAPI, kind: LeanKind, at?: { x: number; y: number }) {
   await boardFontsReady();
+  try {
+    await document.fonts.load('20px "MbNunitoB"', "Problemlösung");
+  } catch {
+    // ohne fette Schrift wird mit der normalen gemessen
+  }
   const layout = layoutOf(kind);
   const c = at ?? viewportCenter(api);
   const x = Math.round(c.x - layout.width / 2);
@@ -513,8 +696,75 @@ export interface LeanMemory {
 
 export const newLeanMemory = (): LeanMemory => ({ frames: new Map(), parts: new Map() });
 
+type Box = [number, number, number, number];
 type Data = { tb?: string; tpl?: string; off?: [number, number]; size?: [number, number]; removed?: string[] };
 const dataOf = (el: El) => (el.customData ?? {}) as Data;
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Inhalt eines Vorlagen-Rahmens an eine neue Rahmengröße anpassen (alter Rahmen `from` → aktueller Rahmen):
+ * gesperrte Vorlagenteile (Felder, Linien) wachsen mit, alles andere (Kästchen, Post-its, Tabellen, Gruppen)
+ * behält seine Größe und wandert anteilig mit, damit es im selben Feld bleibt.
+ */
+function scaleContent(frame: El, from: Box, all: readonly El[], patch: (el: El, p: Record<string, unknown>) => void) {
+  const [bx, by, bw, bh] = from;
+  const sx = frame.width / bw;
+  const sy = frame.height / bh;
+  const mapX = (v: number) => frame.x + (v - bx) * sx;
+  const mapY = (v: number) => frame.y + (v - by) * sy;
+  const byId = new Map(all.map((el) => [el.id, el]));
+  const inFrame = all.filter((el) => !el.isDeleted && (el.frameId === frame.id || dataOf(el).tpl === frame.id) && el.id !== frame.id);
+  const moved = new Map<string, [number, number]>(); // Container-Id → Verschiebung für gebundene Texte
+
+  // Einheiten: äußerste Gruppe (Tabelle, Flussdiagramm-Form) oder einzelnes Element
+  const units = new Map<string, El[]>();
+  for (const el of inFrame) {
+    if (el.type === "text" && el.containerId) continue; // folgt dem Container
+    if (el.locked && dataOf(el).tpl === frame.id) {
+      // Vorlagenfeld: mitwachsen
+      const x = mapX(el.x);
+      const y = mapY(el.y);
+      if (el.type === "rectangle") {
+        const w = el.width * sx;
+        const h = el.height * sy;
+        patch(el, { x, y, width: w, height: h });
+        const label = el.boundElements?.find((b) => b.type === "text");
+        const t = label ? byId.get(label.id) : undefined;
+        if (t) patch(t, { x: x + (w - t.width) / 2, y: y + (h - t.height) / 2 });
+      } else if (el.type === "line" || el.type === "arrow") {
+        const pts = (el as unknown as { points: [number, number][] }).points.map(([px, py]) => [px * sx, py * sy]);
+        patch(el, { x, y, points: pts, width: el.width * sx, height: el.height * sy });
+      } else {
+        patch(el, { x, y });
+      }
+      continue;
+    }
+    const key = el.groupIds.length ? el.groupIds[el.groupIds.length - 1]! : el.id;
+    units.set(key, [...(units.get(key) ?? []), el]);
+  }
+  for (const members of units.values()) {
+    const minX = Math.min(...members.map((m) => m.x));
+    const minY = Math.min(...members.map((m) => m.y));
+    const maxX = Math.max(...members.map((m) => m.x + m.width));
+    const maxY = Math.max(...members.map((m) => m.y + m.height));
+    const isTable = members.some((m) => (m.customData as { tb?: string } | undefined)?.tb === "table");
+    // Tabellen an der linken oberen Ecke, alles andere an der Mitte ausrichten
+    const ax = isTable ? minX : (minX + maxX) / 2;
+    const ay = isTable ? minY : (minY + maxY) / 2;
+    const dx = mapX(ax) - ax;
+    const dy = mapY(ay) - ay;
+    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) continue;
+    for (const m of members) {
+      patch(m, { x: m.x + dx, y: m.y + dy });
+      moved.set(m.id, [dx, dy]);
+    }
+  }
+  for (const el of inFrame) {
+    if (el.type !== "text" || !el.containerId) continue;
+    const d = moved.get(el.containerId);
+    if (d) patch(el, { x: el.x + d[0], y: el.y + d[1] });
+  }
+}
 
 /**
  * Vorlagenteile (customData.tpl = Rahmen-Id) an ihren Rahmen anpassen:
@@ -522,26 +772,42 @@ const dataOf = (el: El) => (el.customData ?? {}) as Data;
  *   die jemand vorher einzeln gelöscht hat (Liste removed am Rahmen). Eigene Post-its bleiben beim
  *   Löschen des Rahmens erhalten (so macht es Excalidraw).
  * - Gesperrte Teile folgen dem Rahmen (Excalidraw verschiebt gesperrte Elemente nicht mit).
- * - Rahmen in der Größe geändert → Inhalt bleibt stehen, nur die Versätze werden neu festgehalten.
+ * - Rahmen in der Größe geändert (nur bei dem, der gerade zieht: `resizing`) → Felder wachsen mit,
+ *   übriger Inhalt wandert anteilig mit. Sonst wird nur die gespeicherte Rahmenlage nachgeführt.
+ * Ergebnis `scaled`: true, wenn Inhalt skaliert wurde (gehört dann in denselben Rückgängig-Schritt).
  */
-export function leanSync(all: readonly El[], mem: LeanMemory): El[] {
+export function leanSync(all: readonly El[], mem: LeanMemory, resizing: ReadonlySet<string> = new Set()): { elements: El[]; scaled: boolean } {
   const frames = new Map<string, El>();
   for (const el of all) if (el.type === "frame" && dataOf(el).tb === "lean") frames.set(el.id, el);
-  if (!frames.size) return [];
+  if (!frames.size) return { elements: [], scaled: false };
   const patches = new Map<string, Record<string, unknown>>();
   const patch = (el: El, p: Record<string, unknown>) => patches.set(el.id, { ...(patches.get(el.id) ?? {}), ...p });
+  let scaled = false;
 
   const removed = new Map<string, Set<string>>();
+  const rebase = new Set<string>(); // Rahmen, deren Versätze neu festgehalten werden
   for (const f of frames.values()) {
     removed.set(f.id, new Set(dataOf(f).removed ?? []));
+    if (f.isDeleted) continue;
     const size = dataOf(f).size;
-    if (!f.isDeleted && (!size || Math.abs(size[0] - f.width) > 0.5 || Math.abs(size[1] - f.height) > 0.5)) {
-      patch(f, { customData: { ...dataOf(f), size: [Math.round(f.width), Math.round(f.height)] } });
+    if (size && Math.abs(size[0] - f.width) < 0.5 && Math.abs(size[1] - f.height) < 0.5) continue;
+    if (size && resizing.has(f.id) && f.width > 80 && f.height > 80) {
+      // alte Rahmenlage aus einem gesperrten Teil ablesen (die folgen dem Rahmen über ihren Versatz)
+      const ref = all.find((el) => !el.isDeleted && el.locked && el.frameId === f.id && dataOf(el).tpl === f.id && Array.isArray(dataOf(el).off));
+      if (ref) {
+        const off = dataOf(ref).off!;
+        scaleContent(f, [ref.x - off[0], ref.y - off[1], size[0], size[1]], all, patch);
+        scaled = true;
+      }
     }
+    rebase.add(f.id);
+    patch(f, { customData: { ...dataOf(f), size: [round2(f.width), round2(f.height)] } });
   }
+  const current = (el: El) => (patches.has(el.id) ? ({ ...el, ...patches.get(el.id) } as El) : el);
   const removedChanged = new Set<string>();
 
-  for (const el of all) {
+  for (const original of all) {
+    const el = current(original);
     const data = dataOf(el);
     const frame = data.tpl ? frames.get(data.tpl) : undefined;
     if (!frame) continue;
@@ -561,14 +827,16 @@ export function leanSync(all: readonly El[], mem: LeanMemory): El[] {
       else set.delete(el.id);
       removedChanged.add(frame.id);
     }
+    // gesperrte Teile gehören immer zu ihrem Rahmen (Excalidraw nimmt sie nach dem Aufziehen heraus)
+    if (!deleted && !frame.isDeleted && el.locked && frameId !== frame.id) frameId = frame.id;
     if (deleted !== el.isDeleted) patch(el, { isDeleted: deleted });
     if (frameId !== el.frameId) patch(el, { frameId });
     mem.parts.set(el.id, deleted);
 
     const off = data.off;
     if (!deleted && !frame.isDeleted && el.locked && Array.isArray(off) && frameId === frame.id) {
-      if (patches.get(frame.id)?.customData) {
-        const next: [number, number] = [Math.round((el.x - frame.x) * 100) / 100, Math.round((el.y - frame.y) * 100) / 100];
+      if (rebase.has(frame.id)) {
+        const next: [number, number] = [round2(el.x - frame.x), round2(el.y - frame.y)];
         if (next[0] !== off[0] || next[1] !== off[1]) patch(el, { customData: { ...data, off: next } });
       } else {
         const x = frame.x + off[0];
@@ -585,5 +853,64 @@ export function leanSync(all: readonly El[], mem: LeanMemory): El[] {
   for (const f of frames.values()) mem.frames.set(f.id, f.isDeleted);
 
   const byId = new Map(all.map((el) => [el.id, el]));
-  return [...patches].map(([id, p]) => newElementWith(byId.get(id)!, p as never));
+  return { elements: [...patches].map(([id, p]) => newElementWith(byId.get(id)!, p as never)), scaled };
+}
+
+/* ---------- Vorschaubilder für das Menü ---------- */
+
+type Sk = { type: string; x?: number; y?: number; width?: number; height?: number; points?: [number, number][]; strokeColor?: string; backgroundColor?: string; strokeStyle?: string; text?: string; fontSize?: number; fontFamily?: number; label?: { text?: string; fontSize?: number; fontFamily?: number; strokeColor?: string } };
+
+const previewCache = new Map<LeanKind, string>();
+const col = (c: string | undefined, fallback: string) => (!c || c === "transparent" ? fallback : c);
+
+/** Kleine SVG-Ansicht einer Vorlage aus denselben Bauplänen (Texte als feine Striche). */
+export function leanPreview(kind: LeanKind): string {
+  const hit = previewCache.get(kind);
+  if (hit) return hit;
+  const layout = layoutOf(kind);
+  const b = new Builder();
+  const table = layout.build(b, 0, 0);
+  const out: string[] = [];
+  const bar = (x: number, y: number, text: string, size: number, color: string, bold: boolean, center?: { w: number; h: number }) => {
+    const lines = text.split("\n").filter((l) => l.trim());
+    const lh = size * 1.3;
+    lines.forEach((line, i) => {
+      const w = Math.min(line.length * size * 0.5, center ? center.w - 8 : 1e9);
+      const bx = center ? x + (center.w - w) / 2 : x;
+      const by = center ? y + (center.h - lines.length * lh) / 2 + i * lh + size * 0.3 : y + i * lh + size * 0.3;
+      out.push(`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${w.toFixed(1)}" height="${(size * (bold ? 0.62 : 0.45)).toFixed(1)}" rx="${(size * 0.2).toFixed(1)}" fill="${color}" opacity="${bold ? 0.85 : 0.45}"/>`);
+    });
+  };
+  for (const raw of b.skeletons as unknown as Sk[]) {
+    const x = raw.x ?? 0;
+    const y = raw.y ?? 0;
+    if (raw.type === "rectangle" || raw.type === "ellipse") {
+      const w = raw.width ?? 0;
+      const h = raw.height ?? 0;
+      const fill = col(raw.backgroundColor, "none");
+      const stroke = col(raw.strokeColor, "none");
+      out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="1" vector-effect="non-scaling-stroke"${raw.strokeStyle === "dashed" ? ' stroke-dasharray="3 2"' : ""}/>`);
+      if (raw.label?.text) bar(x, y, raw.label.text, raw.label.fontSize ?? 16, col(raw.label.strokeColor, INK), raw.label.fontFamily === BOLD, { w, h });
+    } else if (raw.type === "line" || raw.type === "arrow") {
+      const pts = (raw.points ?? []).map(([px, py]) => `${(x + px).toFixed(1)},${(y + py).toFixed(1)}`).join(" ");
+      const fill = col(raw.backgroundColor, "none");
+      out.push(`<polyline points="${pts}" fill="${fill}" stroke="${col(raw.strokeColor, INK)}" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`);
+    } else if (raw.type === "text" && raw.text) {
+      bar(x, y, raw.text, raw.fontSize ?? 16, col(raw.strokeColor, INK), raw.fontFamily === BOLD || (raw.fontSize ?? 16) >= 26);
+    }
+  }
+  for (const el of table) {
+    if (el.type !== "rectangle") continue;
+    out.push(`<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="${col(el.backgroundColor, "none")}" stroke="${LINE}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+  }
+  // Verbindungen im N5W-Baum andeuten
+  const centers = new Map((b.skeletons as unknown as (Sk & { id: string })[]).map((sk) => [sk.id, [(sk.x ?? 0) + (sk.width ?? 0) / 2, (sk.y ?? 0) + (sk.height ?? 0) / 2, sk.width ?? 0] as const]));
+  for (const [from, to] of b.links) {
+    const a = centers.get(from);
+    const c = centers.get(to);
+    if (a && c) out.push(`<line x1="${a[0] + a[2] / 2}" y1="${a[1]}" x2="${c[0] - c[2] / 2}" y2="${c[1]}" stroke="${INK}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 ${layout.width + 16} ${layout.height + 16}" preserveAspectRatio="xMidYMid meet"><rect x="-4" y="-4" width="${layout.width + 8}" height="${layout.height + 8}" rx="12" fill="#fff" stroke="#c9c6bc" stroke-width="1" vector-effect="non-scaling-stroke"/>${out.join("")}</svg>`;
+  previewCache.set(kind, svg);
+  return svg;
 }
