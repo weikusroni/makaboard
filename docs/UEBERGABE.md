@@ -17,13 +17,17 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
 3. Reverse Proxy: WebSocket-Header weiterleiten, `client_max_body_size 30m` (nginx).
 4. Firmen-CA für Keycloak? → `NODE_EXTRA_CA_CERTS` (README.de.md, Abschnitt 2).
 5. Backup per cron einrichten (`scripts/backup.sh`), Sicherungen zusätzlich wegkopieren.
-6. Test: zwei Personen – Board anlegen und über „Teilen“ freigeben, Post-it, Tabelle, Reaktion, Datei hochladen, PDF öffnen, YouTube-Link, Power-BI-Bericht.
+6. Test: zwei Personen – Board anlegen und über „Teilen“ freigeben (auch per Benutzername), Post-it, Tabelle, Reaktion, Datei hochladen,
+   PDF öffnen, YouTube-Link, Power-BI-Bericht, Flussdiagramm mit verbundenen Formen, Textformat (fett/kursiv/unterstrichen).
 
 ## Bitte prüfen
 
 - Dürfen die Clients youtube.com / vimeo.com erreichen? (sonst bleiben Videos schwarz)
 - Proxy entfernt keinen `Referer`-Header (YouTube-Fehler 153)
 - Speicher: Uploads bis 25 MB pro Datei (`MAX_ATTACHMENT_MB`), DB-Wachstum beobachten
+- Admins (`ADMIN_USERS` / Keycloak-Rolle) können jedes Board öffnen. Ein Board aus dem persönlichen Bereich einer anderen Person
+  erscheint bei ihnen als „Boards von …“ mit dem Hinweis „Admin-Zugriff“ – nicht in „Mit mir geteilt“, solange es nicht geteilt ist
+- Fett/kursiv/unterstrichen sind eigene Schriftdateien (`client/src/fonts/`, SIL OFL) – sie werden vom eigenen Server geladen
 - Power BI: MakaBoard muss über **HTTPS** laufen; die Clients müssen `app.powerbi.com` und `login.microsoftonline.com` erreichen
   und die Anmeldung in eingebetteten Seiten zulassen (Edge/Chrome mit Firmenkonto: Standard). Rechte bleiben in Power BI.
 

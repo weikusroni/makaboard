@@ -10,6 +10,7 @@ import { api, attachmentUrl, canEdit, loginUrl, type BoardInfo } from "../api";
 import { useSession } from "../App";
 import { AttachmentViewer, canView, LinkDialog, MindmapDialog } from "../board/dialogs";
 import { ConnectHandles } from "../board/ConnectHandles";
+import { SnapPoints, useConnectors } from "../board/Connectors";
 import { Toolbar } from "../board/Toolbar";
 import { insertFiles, insertLink, type BoardContext, type CardData, type FileCardData, type Point, type Toast } from "../board/insert";
 import { isPowerBiEmbedUrl, parseHttpUrl, powerBiEmbed } from "../board/kinds";
@@ -19,12 +20,14 @@ import { SelectionBar } from "../board/SelectionBar";
 import { ShareDialog } from "../board/ShareDialog";
 import { useBoardInteractions, useThumbnailUpload } from "../board/useBoardInteractions";
 import { editCell, useTables } from "../board/useTables";
+import { useTypeToEdit } from "../board/useTypeToEdit";
 import { useBoardCollab, type CollabStatus } from "../collab/useBoardCollab";
 import { IconBack, IconLink, IconMindmap, IconPaperclip, IconShare } from "../components/icons";
 import { MembersDialog } from "../components/MembersDialog";
 import { PromptDialog } from "../components/Modal";
 import { addMindmapNode, insertMindmap, parseOutline } from "../tools/mindmap";
 import { boardFontsReady } from "../tools/fonts";
+import { insertFlowShape } from "../tools/flow";
 import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/postit";
 import { insertTable, isTableCell, parseTsv, tableIdOf } from "../tools/table";
 import { insertVsmSymbol, insertVsmTemplate } from "../tools/vsm";
@@ -86,8 +89,11 @@ export default function BoardPage() {
   const role = collab.role ?? info?.role ?? null;
   const editable = canEdit(role) && collab.loaded;
   const name = collab.renamedTo ?? info?.name ?? "";
-  const backTo = info ? (info.viaRoom ? `/r/${info.roomId}` : "/shared") : "/";
-  const placeName = info ? (info.viaRoom ? info.roomName : "Mit mir geteilt") : "";
+  // Zurück dorthin, wo das Board in der eigenen Übersicht steht: eigener Raum, „Mit mir geteilt“ –
+  // oder (nur Admins, fremder persönlicher Bereich ohne Freigabe) zur Startseite.
+  const via = info ? (info.via ?? (info.viaRoom ? "room" : "shared")) : null;
+  const backTo = via === "room" ? `/r/${info!.roomId}` : via === "shared" ? "/shared" : "/";
+  const placeName = via === "room" ? info!.roomName : via === "shared" ? "Mit mir geteilt" : via === "admin" ? `${info!.roomName} · Admin-Zugriff` : "";
 
   useEffect(() => {
     let cancelled = false;
@@ -143,8 +149,10 @@ export default function BoardPage() {
   );
 
   const { dragActive } = useBoardInteractions({ wrapperRef, api: excalidraw, context, editable, lastPointer, onOpenCard: openCard });
-  useThumbnailUpload(excalidraw, boardId, editable);
+  useThumbnailUpload(excalidraw, boardId, editable, collab.notice?.kind === "fatal");
   useTables(excalidraw, wrapperRef, editable);
+  useTypeToEdit(excalidraw, wrapperRef, editable);
+  useConnectors(excalidraw, editable);
 
   // Neue, leere Tabelle: gleich in die erste Zelle schreiben
   const addTable = useCallback(async () => {
@@ -280,6 +288,7 @@ export default function BoardPage() {
 
         <PresenceTags api={excalidraw} />
         {editable && <ConnectHandles api={excalidraw} />}
+        {editable && <SnapPoints api={excalidraw} />}
         <ReactionLayer api={collab.loaded ? excalidraw : null} wrapperRef={wrapperRef} meId={me.id} hoverAdd={!editable} onReact={collab.react} />
 
         <div className="board-title" role="navigation" aria-label="Board">
@@ -332,6 +341,7 @@ export default function BoardPage() {
           <Toolbar
             api={excalidraw}
             onPostit={(color) => insertPostit(excalidraw, color)}
+            onFlow={(kind) => insertFlowShape(excalidraw, kind)}
             onMindmap={() => setDialog({ kind: "mindmap" })}
             onFiles={(files) => void insertFiles(context, files)}
             onLink={() => setDialog({ kind: "link" })}

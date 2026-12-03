@@ -35,7 +35,8 @@ function BoardCard({ id, name, thumbnailAt, meta, actions }: { id: string; name:
 
 export function HomePage() {
   const { roomId } = useParams();
-  const sharedView = useLocation().pathname === "/shared";
+  const { pathname } = useLocation();
+  const sharedView = pathname === "/shared";
   const navigate = useNavigate();
   const [shared, setShared] = useState<SharedBoard[] | null>(null);
   const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
@@ -69,10 +70,11 @@ export function HomePage() {
     }
   }, []);
 
+  // Bei jedem Wechsel der Ansicht neu laden – sonst fehlen frisch geteilte Boards, bis man die Seite neu lädt
   useEffect(() => {
     void loadRooms();
     void loadShared();
-  }, [loadRooms, loadShared]);
+  }, [loadRooms, loadShared, pathname]);
 
   useEffect(() => {
     if (roomId) void loadRoom(roomId);

@@ -74,6 +74,65 @@ export async function upsertUser(identity: LoginIdentity): Promise<User> {
   return toUser(rows[0]!);
 }
 
+/**
+ * Eingabe „E-Mail oder Benutzername“ beim Teilen → Schlüssel einer bekannten Person.
+ * Freigaben gelten nur für den Schlüssel (meist die E-Mail); wer den Benutzernamen eintippt,
+ * soll trotzdem die richtige Person erreichen. Unbekannte Eingaben bleiben, wie sie sind.
+ */
+export async function canonicalPrincipal(input: string): Promise<string> {
+  const value = input.trim().toLowerCase();
+  const { rows } = await query<{ principal: string }>(
+    `select principal from users
+      where principal = $1 or lower(email) = $1 or lower(username) = $1
+      order by (principal = $1) desc, last_login_at desc nulls last
+      limit 1`,
+    [value],
+  );
+  return rows[0]?.principal ?? value;
+}
+
+/**
+ * Freigaben, die unter E-Mail oder Benutzername statt unter dem Schlüssel eingetragen wurden
+ * (z. B. bevor die Person sich das erste Mal angemeldet hat), beim Anmelden übernehmen.
+ * Nie Einträge, die der Schlüssel einer anderen Person sind.
+ */
+export async function adoptAliasMemberships(user: User): Promise<void> {
+  const aliases = [user.email, user.username]
+    .filter((v): v is string => typeof v === "string" && v.length > 0)
+    .map((v) => v.trim().toLowerCase())
+    .filter((v) => v !== user.principal);
+  if (!aliases.length) return;
+  const { rows } = await query<{ alias: string }>(
+    `select a.alias from unnest($1::text[]) as a(alias)
+      where not exists (select 1 from users x where x.principal = a.alias and x.id <> $2)`,
+    [aliases, user.id],
+  );
+  const own = rows.map((r) => r.alias);
+  if (!own.length) return;
+  await query(
+    `insert into board_members (board_id, principal, role, added_by)
+     select board_id, $1, case when bool_or(role = 'editor') then 'editor' else 'viewer' end, (array_agg(added_by))[1]
+       from board_members where principal = any($2::text[]) group by board_id
+     on conflict (board_id, principal) do update
+       set role = case when board_members.role = 'editor' or excluded.role = 'editor' then 'editor' else 'viewer' end`,
+    [user.principal, own],
+  );
+  await query("delete from board_members where principal = any($1::text[])", [own]);
+  await query(
+    `insert into room_members (room_id, principal, role, added_by)
+     select room_id, $1,
+            case max(case role when 'owner' then 3 when 'editor' then 2 else 1 end) when 3 then 'owner' when 2 then 'editor' else 'viewer' end,
+            (array_agg(added_by))[1]
+       from room_members where principal = any($2::text[]) group by room_id
+     on conflict (room_id, principal) do update
+       set role = case greatest(case room_members.role when 'owner' then 3 when 'editor' then 2 else 1 end,
+                                case excluded.role when 'owner' then 3 when 'editor' then 2 else 1 end)
+                  when 3 then 'owner' when 2 then 'editor' else 'viewer' end`,
+    [user.principal, own],
+  );
+  await query("delete from room_members where principal = any($1::text[])", [own]);
+}
+
 export async function getUserById(id: string): Promise<User | null> {
   const { rows } = await query<UserRow>(
     "select id, principal, email, username, display_name, is_admin from users where id = $1",

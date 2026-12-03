@@ -10,16 +10,20 @@ Deutsch: [README.de.md](README.de.md)
 
 ## Features
 
-- **Infinite canvas** built on [Excalidraw](https://github.com/excalidraw/excalidraw): shapes, arrows, frames, flowcharts, freehand, text, images
-- **Sticky notes that look like sticky notes**: dotted paper, soft shadows, handwriting font, 8 colours, drag them from the toolbark
+- **Infinite canvas** built on [Excalidraw](https://github.com/excalidraw/excalidraw): shapes, arrows, frames (with fill colour), freehand, text, images
+- **Flowcharts**: 17 shapes (start/end, process, decision, data, document, subprocess, database, manual input, preparation, delay, connector, off-page, merge …) – click to place or drag onto the board, then just type
+- **Sticky notes that look like sticky notes**: dotted paper, soft shadows, handwriting font, 8 colours, drag them from the toolbar
+- **Just start typing**: select a sticky note, shape, arrow or frame and type – the text is replaced instead of triggering tool shortcuts (like Miro)
+- **Text formatting**: font (6 fonts), size, bold, italic, underline, alignment, colour and highlight – applied to the whole text of an element
+- **Pens**: felt pen, pencil and highlighter in three sizes with their own colours
 - **Tables like in Miro**: double-click or just start typing in a cell, Tab to the next one (a new row appears at the end), arrow keys between cells, rows/columns from the toolbar, paste a range from Excel to get a table
-- **Miro-style handling**: one toolbar on the left, connection dots on sticky notes and shapes – drag to connect with a curved arrow that follows when you move things, or drop in empty space to create the next note
-- **Value stream mapping**: all common VSM symbols (process, data box, inventory, push/pull, supermarket, FIFO, kanbans, heijunka, kaizen burst, timeline …) and a ready-made current-state skeleton
+- **Miro-style connectors**: one toolbar on the left, connection dots on sticky notes and shapes – drag to connect; snap points (side midpoints and corners) appear on the target and on any arrow you draw. Arrows stay docked at their point and keep a bend you give them when you move things; drop in empty space to create the next note or shape
+- **Value stream mapping**: all common VSM symbols (process, data box, inventory, push/pull, supermarket, FIFO, kanbans, heijunka, kaizen burst, timeline …) with previews in the menu, drag them onto the board, and a ready-made current-state skeleton
 - **See who is working on what**: live cursors with names, coloured outlines and name tags on what others have selected (with a pencil while they type), text appears as they type
 - **Reactions** 👍 ❤️ 😂 😮 🎉 👀 ✅ ❓ 👎 🔥 on sticky notes and cards – also for read-only users, e.g. as a read receipt
 - **Files with real previews**: PDF (first page), Word (text), Excel (table), PowerPoint (first slide); open PDFs, images and videos on the board
 - **Links, videos, Power BI**: YouTube/Vimeo play on the board, Power BI reports are embedded live (everyone signs in with their own account), SharePoint/Office and web links become cards
-- **Mind maps** from a plain outline, extend with Alt + → / Alt + ↓
+- **Mind maps** from a plain outline with smooth curved branches (older mind maps are converted when opened); extend with the + dots or Alt + → / Alt + ↓
 - **Share each board** with people as viewer or editor; "My boards" and "Shared with me"; optional team rooms with owner/editor/viewer roles. Enforced on the server for every request and every live change, changes apply instantly
 - **Single sign-on** with Keycloak (OpenID Connect, PKCE), sessions in PostgreSQL
 - **One `docker compose up`**: app + PostgreSQL, automatic migrations, backup/restore scripts
@@ -53,7 +57,7 @@ npm run dev:client   # http://localhost:5173
 npm run build
 ```
 
-End-to-end tests: 87 checks in real Chrome with four users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md.
+End-to-end tests: 106 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md.
 The repository ships an agent skill in `.claude/skills/` (Emil Kowalski's `apple-design`, MIT) that Claude Code and GitHub Copilot pick up automatically.
 
 Stack: Node.js 22, Express 5, Socket.IO, openid-client, PostgreSQL, React 19, Vite, Excalidraw 0.18, pdf.js.
@@ -77,5 +81,6 @@ Shared as-is, without guaranteed maintenance.
 ## License
 
 MIT – see [LICENSE](LICENSE). Uses Excalidraw (MIT), pdf.js (Apache 2.0) and the Archivo font (SIL OFL), among others.
+The bold/italic/underlined text styles are derived from Nunito and Arimo (SIL OFL 1.1, see `client/src/fonts/OFL.txt`; generated with `scripts/make-font-variants.py`).
 
 Miro is a trademark of its respective owner. MakaBoard is an independent project and is not affiliated with or endorsed by Miro.

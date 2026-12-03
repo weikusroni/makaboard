@@ -2,6 +2,7 @@ import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { computeRoutes, connOf, setConn } from "./connectors";
 import { isTableCell } from "./table";
 
 type El = ExcalidrawElement;
@@ -14,74 +15,6 @@ export function isConnectable(el: El | undefined | null): el is El {
   if (isTableCell(el)) return false;
   if (el.type === "text") return !el.containerId;
   return el.type === "rectangle" || el.type === "ellipse" || el.type === "diamond" || el.type === "image" || el.type === "embeddable";
-}
-
-const center = (el: El): Pt => ({ x: el.x + el.width / 2, y: el.y + el.height / 2 });
-
-/** Punkt auf dem Rand von el in Richtung toward (Rechteck/Ellipse), mit kleinem Abstand. */
-function edgePoint(el: El, toward: Pt, gap = 6): Pt {
-  const c = center(el);
-  const dx = toward.x - c.x;
-  const dy = toward.y - c.y;
-  if (!dx && !dy) return c;
-  const a = el.width / 2 + gap;
-  const b = el.height / 2 + gap;
-  let t: number;
-  if (el.type === "ellipse") t = 1 / Math.sqrt((dx / a) ** 2 + (dy / b) ** 2);
-  else if (el.type === "diamond") t = 1 / (Math.abs(dx) / a + Math.abs(dy) / b);
-  else t = Math.min(a / Math.abs(dx || 1e-9), b / Math.abs(dy || 1e-9));
-  return { x: c.x + dx * t, y: c.y + dy * t };
-}
-
-/** Geschwungener Pfeil von a nach b, an beide gebunden – Excalidraw führt ihn beim Verschieben mit. */
-export function connect(api: ExcalidrawImperativeAPI, fromId: string, toId: string, select = false) {
-  const all = api.getSceneElementsIncludingDeleted();
-  const from = all.find((el) => el.id === fromId);
-  const to = all.find((el) => el.id === toId);
-  if (!from || !to) return;
-  const p1 = edgePoint(from, center(to));
-  const p2 = edgePoint(to, center(from));
-  const dx = p2.x - p1.x;
-  const dy = p2.y - p1.y;
-  const len = Math.hypot(dx, dy) || 1;
-  // leichter Bogen: Mittelpunkt um 12 % der Länge seitlich versetzt
-  const bend = Math.min(60, len * 0.12);
-  const mid = { x: p1.x + dx / 2 - (dy / len) * bend, y: p1.y + dy / 2 + (dx / len) * bend };
-  const [arrow] = convertToExcalidrawElements(
-    [
-      {
-        type: "arrow",
-        x: p1.x,
-        y: p1.y,
-        points: [
-          [0, 0],
-          [mid.x - p1.x, mid.y - p1.y],
-          [dx, dy],
-        ],
-        strokeColor: INK,
-        strokeWidth: 2,
-        roughness: 0,
-        roundness: { type: 2 },
-        endArrowhead: "arrow",
-        startArrowhead: null,
-      } as never,
-    ],
-    { regenerateIds: true },
-  );
-  const bound = {
-    ...arrow!,
-    startBinding: { elementId: from.id, focus: 0, gap: 6 },
-    endBinding: { elementId: to.id, focus: 0, gap: 6 },
-    groupIds: [],
-  } as El;
-  const link = (el: El) => newElementWith(el, { boundElements: [...(el.boundElements ?? []), { type: "arrow" as const, id: bound.id }] });
-  const elements = all.map((el) => (el.id === from.id || el.id === to.id ? link(el) : el));
-  elements.push(bound);
-  api.updateScene({
-    elements,
-    ...(select ? { appState: { selectedElementIds: { [bound.id]: true }, selectedGroupIds: {} } as never } : {}),
-    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-  });
 }
 
 /** Neue Form wie die Ausgangsform (ohne Text), mittig an at. Gibt die neue Id zurück. */
@@ -121,13 +54,18 @@ export function isArrow(el: El | undefined | null): boolean {
   return !!el && !el.isDeleted && el.type === "arrow";
 }
 
-export function updateLinear(api: ExcalidrawImperativeAPI, id: string, change: "curve" | "straight" | "dashed" | "head" | "both", value?: string) {
+export function updateLinear(api: ExcalidrawImperativeAPI, id: string, change: "curve" | "straight" | "dashed" | "head" | "both") {
   const all = api.getSceneElementsIncludingDeleted();
   const elements = all.map((el) => {
     if (el.id !== id || (el.type !== "arrow" && el.type !== "line")) return el;
     const pts = (el as unknown as { points: readonly [number, number][] }).points;
     const first = pts[0]!;
     const last = pts[pts.length - 1]!;
+    const conn = connOf(el);
+    if (conn && (change === "straight" || change === "curve")) {
+      // Angedockte Pfeile: Form der Linie wechseln, die Enden bleiben an ihren Punkten
+      return newElementWith(setConn(el, { ...conn, style: change }), { roundness: change === "curve" ? { type: 2 } : null } as never);
+    }
     if (change === "straight") return newElementWith(el, { points: [first, last], roundness: null } as never);
     if (change === "curve") {
       const dx = last[0] - first[0];
@@ -148,8 +86,15 @@ export function updateLinear(api: ExcalidrawImperativeAPI, id: string, change: "
     }
     return el;
   });
-  void value;
-  api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+  const routes = computeRoutes(elements);
+  api.updateScene({ elements: elements.map((el) => routes.get(el.id) ?? el), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+}
+
+/** Ist der Pfeil gerade (zwei Punkte bzw. als „gerade“ angedockt)? */
+export function isStraight(el: El): boolean {
+  const conn = connOf(el);
+  if (conn?.style) return conn.style === "straight";
+  return ((el as unknown as { points?: unknown[] }).points?.length ?? 2) <= 2;
 }
 
 /** Farbe für Formen (Füllung) bzw. Linien, Pfeile, Text, Stift (Strich). */

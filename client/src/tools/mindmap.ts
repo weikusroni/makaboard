@@ -1,8 +1,9 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith, FONT_FAMILY } from "@excalidraw/excalidraw";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
-import type { ExcalidrawArrowElement, ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { buildConnector, computeRoutes, connOf, linkEnds, setConn } from "./connectors";
 import { commitElements, randomId, selectedElements, viewportCenter } from "./scene";
 
 export interface OutlineNode {
@@ -90,25 +91,32 @@ function nodeSkeleton(id: string, text: string, x: number, y: number, size: Retu
   };
 }
 
-function linkSkeleton(id: string, from: { x: number; y: number }, to: { x: number; y: number }, stroke: string, startId: string | null, endId: string): ExcalidrawElementSkeleton {
-  return {
-    type: "arrow",
-    id,
-    x: from.x,
-    y: from.y,
-    points: [
-      [0, 0],
-      [to.x - from.x, to.y - from.y],
-    ] as unknown as ExcalidrawArrowElement["points"],
-    strokeColor: stroke,
+/** Geschwungener Ast vom Eltern- zum Kindknoten (ohne Pfeilspitze), bleibt beim Verschieben angedockt. */
+function branchLink(byId: Map<string, ExcalidrawElement>, parentId: string, childId: string, stroke: string, id?: string): ExcalidrawElement | null {
+  return buildConnector(byId, parentId, childId, {
+    s: "auto",
+    e: "auto",
+    style: "branch",
+    head: false,
+    stroke,
     strokeWidth: 2,
-    roughness: 0,
-    startArrowhead: null,
-    endArrowhead: null,
     customData: { tb: "mindmap-link" },
-    ...(startId ? { start: { id: startId } } : {}),
-    end: { id: endId },
-  } as ExcalidrawElementSkeleton;
+    id,
+  });
+}
+
+/** Knoten + Äste speichern: Äste werden erst nach den Knoten gebaut, damit sie deren echte Maße kennen. */
+function withBranches(nodes: readonly ExcalidrawElement[], links: { parent: string; child: string; stroke: string }[], existing: readonly ExcalidrawElement[] = []) {
+  let elements = [...existing, ...nodes];
+  const byId = new Map(elements.filter((el) => !el.isDeleted).map((el) => [el.id, el]));
+  const arrows: ExcalidrawElement[] = [];
+  for (const link of links) {
+    const arrow = branchLink(byId, link.parent, link.child, link.stroke);
+    if (!arrow) continue;
+    arrows.push(arrow);
+    elements = linkEnds(elements, arrow);
+  }
+  return { elements: [...elements, ...arrows], arrows };
 }
 
 interface Placed {
@@ -134,6 +142,7 @@ export function insertMindmap(api: ExcalidrawImperativeAPI, root: OutlineNode) {
   };
 
   const skeletons: ExcalidrawElementSkeleton[] = [];
+  const links: { parent: string; child: string; stroke: string }[] = [];
   const center = viewportCenter(api);
   const rootSize = sizeOf(root, 0);
   const rootPlaced: Placed = { id: randomId(), x: center.x - rootSize.w / 2, y: center.y - rootSize.h / 2, w: rootSize.w, h: rootSize.h };
@@ -159,9 +168,7 @@ export function insertMindmap(api: ExcalidrawImperativeAPI, root: OutlineNode) {
           stroke: colors.stroke,
         }),
       );
-      const from = { x: side > 0 ? parent.x + parent.w : parent.x, y: parent.y + parent.h / 2 };
-      const to = { x: side > 0 ? placed.x : placed.x + placed.w, y: cy };
-      skeletons.push(linkSkeleton(randomId(), from, to, colors.stroke, parent.id, placed.id));
+      links.push({ parent: parent.id, child: placed.id, stroke: colors.stroke });
       placeChildren(placed, child.children, depth + 1, side, colors, 0);
       top += sh + V_GAP;
     });
@@ -181,7 +188,8 @@ export function insertMindmap(api: ExcalidrawImperativeAPI, root: OutlineNode) {
   placeChildren(rootPlaced, right, 1, 1, null, 0);
   placeChildren(rootPlaced, left, 1, -1, null, right.length);
 
-  const elements = convertToExcalidrawElements(skeletons, { regenerateIds: false });
+  const nodes = convertToExcalidrawElements(skeletons, { regenerateIds: false });
+  const { elements } = withBranches(nodes, links);
   commitElements(api, elements, [rootPlaced.id]);
 }
 
@@ -268,33 +276,23 @@ function computeRelayout(elements: readonly ExcalidrawElement[], anyNodeId: stri
     }
   }
 
-  // Nur echte Baum-Verbindungen (Eltern → Kind) neu ziehen, keine frei gezeichneten Pfeile.
-  for (const el of live) {
+  // Äste neu ziehen – ältere Mindmaps (gerade Linien) bekommen dabei die geschwungenen Äste
+  const moved = live.map((el) => updates.get(el.id) ?? el);
+  const byIdMoved = new Map(moved.map((el) => [el.id, el]));
+  for (const el of moved) {
     if (el.type !== "arrow") continue;
     const startId = el.startBinding?.elementId;
     const endId = el.endBinding?.elementId;
     if (!startId || !endId) continue;
-    const child = byId.get(endId);
-    if (!child || dataOf(child)?.parentId !== startId) continue;
-    const p = geometry.get(startId);
-    const c = geometry.get(endId);
-    if (!p || !c) continue;
-    const from = { x: c.side > 0 ? p.x + p.w : p.x, y: p.y + p.h / 2 };
-    const to = { x: c.side > 0 ? c.x : c.x + c.w, y: c.y + c.h / 2 };
-    updates.set(
-      el.id,
-      newElementWith(el, {
-        x: from.x,
-        y: from.y,
-        width: Math.abs(to.x - from.x),
-        height: Math.abs(to.y - from.y),
-        points: [
-          [0, 0],
-          [to.x - from.x, to.y - from.y],
-        ] as unknown as ExcalidrawArrowElement["points"],
-      }),
-    );
+    const child = byIdMoved.get(endId);
+    if (!child || dataOf(child)?.parentId !== startId || !geometry.has(endId)) continue;
+    const conn = connOf(el);
+    if (conn?.style === "branch") continue;
+    const upgraded = newElementWith(setConn(el, { s: "auto", e: "auto", style: "branch" }), { roundness: { type: 2 }, startArrowhead: null, endArrowhead: null } as never);
+    updates.set(el.id, upgraded);
   }
+  const routed = computeRoutes(live.map((el) => updates.get(el.id) ?? el));
+  for (const [id, el] of routed) updates.set(id, el);
   return updates;
 }
 
@@ -317,11 +315,17 @@ export function relayoutSelectedMindmap(api: ExcalidrawImperativeAPI): boolean {
 
 /**
  * Unterpunkt („child“) oder Nachbarpunkt („sibling“) zum ausgewählten Mindmap-Knoten anlegen.
- * Gibt false zurück, wenn kein Mindmap-Knoten ausgewählt ist.
+ * Gibt die Id des neuen Knotens zurück (oder null, wenn kein Mindmap-Knoten ausgewählt ist).
+ * opts.side: Seite erzwingen (nur an der Wurzel), opts.before: Nachbar über statt unter dem Knoten.
  */
-export function addMindmapNode(api: ExcalidrawImperativeAPI, mode: "child" | "sibling", text = "Neuer Punkt"): boolean {
+export function addMindmapNode(
+  api: ExcalidrawImperativeAPI,
+  mode: "child" | "sibling",
+  text = "Neuer Punkt",
+  opts: { side?: 1 | -1; before?: boolean } = {},
+): string | null {
   const selected = selectedMindmapNode(api);
-  if (!selected) return false;
+  if (!selected) return null;
   const live = api.getSceneElements();
   const byId = new Map(live.map((el) => [el.id, el]));
   const selectedData = dataOf(selected)!;
@@ -338,6 +342,7 @@ export function addMindmapNode(api: ExcalidrawImperativeAPI, mode: "child" | "si
   let side: 1 | -1 = parentData.side;
   if (parentData.depth === 0) {
     if (mode === "sibling" && parent !== selected) side = selectedData.side;
+    else if (opts.side) side = opts.side;
     else {
       const rightCount = children.filter((c) => dataOf(c)!.side === 1).length;
       side = rightCount <= children.length - rightCount ? 1 : -1;
@@ -350,36 +355,32 @@ export function addMindmapNode(api: ExcalidrawImperativeAPI, mode: "child" | "si
   const sameSide = children.filter((c) => dataOf(c)!.side === side);
   const size = measure(text, depth);
   const x = side > 0 ? parent.x + parent.width + H_GAP : parent.x - H_GAP - size.w;
-  // Vorläufige Höhe bestimmt nur die Reihenfolge: Nachbar direkt unter dem ausgewählten Punkt, Unterpunkt ans Ende.
+  // Vorläufige Höhe bestimmt nur die Reihenfolge: Nachbar direkt unter (bzw. über) dem ausgewählten Punkt, Unterpunkt ans Ende.
   const y =
     mode === "sibling" && parent !== selected
-      ? selected.y + selected.height / 2
+      ? selected.y + (opts.before ? -size.h / 2 - 1 : selected.height / 2)
       : sameSide.length > 0
         ? Math.max(...sameSide.map((c) => c.y + c.height)) + V_GAP
         : parent.y + parent.height / 2 - size.h / 2;
 
   const nodeId = randomId();
-  const linkId = randomId();
-  const from = { x: side > 0 ? parent.x + parent.width : parent.x, y: parent.y + parent.height / 2 };
-  const to = { x: side > 0 ? x : x + size.w, y: y + size.h / 2 };
-  const converted = convertToExcalidrawElements(
-    [
-      nodeSkeleton(nodeId, text, x, y, size, { tb: "mindmap", depth, side, parentId: parent.id, color: colors.fill, stroke: colors.stroke }),
-      linkSkeleton(linkId, from, to, colors.stroke, null, nodeId),
-    ],
+  const node = convertToExcalidrawElements(
+    [nodeSkeleton(nodeId, text, x, y, size, { tb: "mindmap", depth, side, parentId: parent.id, color: colors.fill, stroke: colors.stroke })],
     { regenerateIds: false },
   );
-  // Verbindung am Elternknoten festmachen, damit sie beim Verschieben mitwandert.
-  const added = converted.map((el) =>
-    el.id === linkId ? ({ ...el, startBinding: { elementId: parent.id, focus: 0, gap: 1 } } as ExcalidrawElement) : el,
-  );
-  const updatedParent = newElementWith(parent, {
-    boundElements: [...(parent.boundElements ?? []), { id: linkId, type: "arrow" as const }],
-  });
-  const combined = [...api.getSceneElementsIncludingDeleted().map((el) => (el.id === parent.id ? updatedParent : el)), ...added];
+  const { elements } = withBranches(node, [{ parent: parent.id, child: nodeId, stroke: colors.stroke }], api.getSceneElementsIncludingDeleted());
   // Ganze Mindmap neu anordnen, damit nichts überlappt – ein Schritt im Rückgängig-Verlauf.
-  commitWithRelayout(api, combined, nodeId, [nodeId]);
-  return true;
+  commitWithRelayout(api, elements, nodeId, [nodeId]);
+  return nodeId;
+}
+
+/** Ist das ein Mindmap-Knoten? */
+export const isMindmapNode = (el: ExcalidrawElement | undefined | null) => !!dataOf(el ?? undefined);
+
+/** Seite eines Mindmap-Knotens (1 = rechts der Wurzel, -1 = links) und ob es die Wurzel ist. */
+export function mindmapInfo(el: ExcalidrawElement): { side: 1 | -1; root: boolean } | null {
+  const data = dataOf(el);
+  return data ? { side: data.side, root: data.depth === 0 } : null;
 }
 
 export const MINDMAP_EXAMPLE = `Projekt Linie 3

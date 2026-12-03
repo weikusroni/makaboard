@@ -27,6 +27,10 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 > Prompt: „Ändere in client/src/pages/LoginPage.tsx die Überschrift in ‚…‘.“
 > Lernziel: wo Texte stehen, wie die Seite neu lädt.
 
+**2b. Neue Textmarker-Farbe „Lila“**
+> Prompt: „Füge in client/src/tools/pen.ts beim Textmarker die Farbe Lila (#cc5de8) hinzu.“
+> Prüfen: Pfeil neben dem Stift → Textmarker → neue Farbe da? Damit über einen Text malen.
+
 **3. Hauptfarbe (Königsblau) ändern**
 > Prompt: „Ändere die Akzentfarbe in client/src/styles.css von #2f49d1 auf das Grün #1e7a4f, auch in der Excalidraw-Anpassung.“
 
@@ -38,6 +42,10 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 **5. Post-it-Zähler**
 > Prompt: „Zeige in der Kopfzeile des Boards (board-title) die Anzahl der Post-its an, z. B. ‚12 Notizen‘.“
 > Lernziel: Daten aus der Zeichenfläche lesen (`api.getSceneElements()`).
+
+**5b. Neue Flussdiagramm-Form „Stern“**
+> Prompt: „Füge in client/src/tools/flow.ts eine Form ‚Stern‘ (fünf Zacken) hinzu: outline als Punkteliste wie beim Sechseck (‚Vorbereitung‘), box so, dass die Seitenmitten auf dem Umriss liegen, und in FLOW_ORDER eintragen.“
+> Prüfen: Formen-Menü zeigt den Stern mit Vorschau; einfügen, lostippen, mit einem Pfeil verbinden.
 
 **6. Vorlage „Retrospektive“**
 > Prompt: „Ergänze in der Werkzeugleiste (client/src/board/Toolbar.tsx) einen Button ‚Vorlage‘, der drei Rahmen ‚Gut gelaufen‘, ‚Verbessern‘, ‚Maßnahmen‘ nebeneinander einfügt (convertToExcalidrawElements, type frame).“

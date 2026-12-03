@@ -347,6 +347,11 @@ function commit(api: ExcalidrawImperativeAPI, created: ExcalidrawElement[]) {
   });
 }
 
+/** Baupläne eines Symbols für die Vorschau im Menü. */
+export function vsmPreview(kind: VsmKind): Skeleton[] {
+  return (VSM_SYMBOLS[kind] as Symbol).build(0, 0);
+}
+
 export async function insertVsmSymbol(api: ExcalidrawImperativeAPI, kind: VsmKind, at?: { x: number; y: number }) {
   await boardFontsReady();
   const s = VSM_SYMBOLS[kind] as Symbol;

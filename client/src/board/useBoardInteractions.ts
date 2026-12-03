@@ -4,8 +4,10 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { uploadThumbnail } from "../api";
+import { FLOW_SHAPES, insertFlowShape, type FlowKind } from "../tools/flow";
 import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/postit";
-import { POSTIT_DRAG_TYPE } from "./Toolbar";
+import { insertVsmSymbol, VSM_SYMBOLS, type VsmKind } from "../tools/vsm";
+import { FLOW_DRAG_TYPE, POSTIT_DRAG_TYPE, VSM_DRAG_TYPE } from "./Toolbar";
 import { cardAt, cardData, insertFiles, insertLink, type BoardContext, type CardData, type Point } from "./insert";
 import { parseHttpUrl } from "./kinds";
 
@@ -106,7 +108,14 @@ export function useBoardInteractions({
       if (!dt) return false;
       const types = Array.from(dt.types);
       if (types.includes(LIBRARY_TYPE)) return false;
-      return types.includes("Files") || types.includes(POSTIT_DRAG_TYPE) || types.includes("text/uri-list") || types.includes("text/plain");
+      return (
+        types.includes("Files") ||
+        types.includes(POSTIT_DRAG_TYPE) ||
+        types.includes(FLOW_DRAG_TYPE) ||
+        types.includes(VSM_DRAG_TYPE) ||
+        types.includes("text/uri-list") ||
+        types.includes("text/plain")
+      );
     };
     const stop = (e: Event) => {
       e.preventDefault();
@@ -137,6 +146,19 @@ export function useBoardInteractions({
       if (dt.types.includes(POSTIT_DRAG_TYPE)) {
         stop(e);
         insertPostit(api, dt.getData(POSTIT_DRAG_TYPE) || lastPostitColor(), point);
+        return;
+      }
+      // Form oder Wertstrom-Symbol aus der Werkzeugleiste: dort ablegen, wo losgelassen wurde
+      if (dt.types.includes(FLOW_DRAG_TYPE)) {
+        stop(e);
+        const kind = dt.getData(FLOW_DRAG_TYPE) as FlowKind;
+        if (kind in FLOW_SHAPES) insertFlowShape(api, kind, point);
+        return;
+      }
+      if (dt.types.includes(VSM_DRAG_TYPE)) {
+        stop(e);
+        const kind = dt.getData(VSM_DRAG_TYPE) as VsmKind;
+        if (kind in VSM_SYMBOLS) void insertVsmSymbol(api, kind, point);
         return;
       }
       const files = Array.from(dt.files ?? []);
@@ -188,7 +210,10 @@ export function useBoardInteractions({
 }
 
 /** Vorschaubild für die Board-Übersicht: einige Sekunden nach der letzten Änderung hochladen. */
-export function useThumbnailUpload(api: ExcalidrawImperativeAPI | null, boardId: string, enabled: boolean) {
+export function useThumbnailUpload(api: ExcalidrawImperativeAPI | null, boardId: string, enabled: boolean, revoked = false) {
+  // Zugriff entzogen oder Board gelöscht: nichts mehr hochladen (auch nicht beim Aufräumen)
+  const revokedRef = useRef(revoked);
+  revokedRef.current = revoked;
   useEffect(() => {
     if (!api || !enabled) return;
     let timer = 0;
@@ -201,7 +226,7 @@ export function useThumbnailUpload(api: ExcalidrawImperativeAPI | null, boardId:
       timer = 0;
       const { elements, files } = snapshot;
       const version = getSceneVersion(elements);
-      if (busy || version === uploaded || elements.length === 0) return;
+      if (busy || revokedRef.current || version === uploaded || elements.length === 0) return;
       busy = true;
       try {
         const blob = await exportToBlob({

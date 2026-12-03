@@ -6,7 +6,7 @@ import * as oidc from "openid-client";
 import { config } from "./config.js";
 import { pool } from "./db.js";
 import { log } from "./log.js";
-import { getUserById, upsertUser, type LoginIdentity, type User } from "./users.js";
+import { adoptAliasMemberships, getUserById, upsertUser, type LoginIdentity, type User } from "./users.js";
 
 declare module "express-session" {
   interface SessionData {
@@ -111,6 +111,7 @@ function errorPage(res: Response, status: number, title: string, detail: string)
 
 async function establishSession(req: Request, identity: LoginIdentity, idToken: string | undefined, returnTo: string) {
   const user = await upsertUser(identity);
+  await adoptAliasMemberships(user).catch((err: unknown) => log.warn(`Freigaben übernehmen fehlgeschlagen: ${String(err)}`));
   await new Promise<void>((resolve, reject) => req.session.regenerate((err) => (err ? reject(err) : resolve())));
   req.session.userId = user.id;
   req.session.idToken = idToken;

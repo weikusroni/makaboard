@@ -123,9 +123,26 @@ export function drawPaper(
   }
   ctx.fill();
 
-  // Schatten (Elemente in einem Rahmen werden wie in Excalidraw auf den Rahmen beschnitten)
+  // Rahmen-Füllung: Excalidraw zeichnet Rahmen nur als Umriss – die Farbe liegt hier auf dem Papier
+  // (Rundung wie Excalidraws Rahmen: 8 px auf dem Bildschirm)
   const frames = new Map<string, ExcalidrawElement>();
   for (const el of elements) if (el.type === "frame" || el.type === "magicframe") frames.set(el.id, el);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const frame of frames.values()) {
+    if (frame.isDeleted || !frame.backgroundColor || frame.backgroundColor === "transparent") continue;
+    const x = (frame.x + view.scrollX) * z;
+    const y = (frame.y + view.scrollY) * z;
+    const w = frame.width * z;
+    const h = frame.height * z;
+    if (x > width || y > height || x + w < 0 || y + h < 0) continue;
+    ctx.fillStyle = frame.backgroundColor;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8);
+    else ctx.rect(x, y, w, h);
+    ctx.fill();
+  }
+
+  // Schatten (Elemente in einem Rahmen werden wie in Excalidraw auf den Rahmen beschnitten)
   for (const el of elements) {
     if (el.isDeleted) continue;
     const kind = shadowKind(el);

@@ -10,26 +10,43 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 | Bereich | Umsetzung |
 |---|---|
 | Optik | Punktpapier als Hintergrund (läuft mit Zoom und Verschieben mit), weiche Schatten unter Post-its, Karten und Videos |
-| Formen, Pfeile, Frames, Flussdiagramme, Freihand, Text, Bilder | Excalidraw (Strg + Pfeiltaste legt verbundene Formen an) |
+| Formen, Pfeile, Rahmen, Freihand, Text, Bilder | Excalidraw (Strg + Pfeiltaste legt verbundene Formen an). **Rahmen** lassen sich über die Leiste einfärben |
+| Flussdiagramme | „Formen“ in der Werkzeugleiste: Rechteck, Ellipse, Raute zum Aufziehen und **17 Flussdiagramm-Formen** (Start/Ende, Prozess, Entscheidung, Daten, Dokument, Unterprozess, Datenbank, Manuelle Eingabe, Vorbereitung, Manuelle Tätigkeit, Verzögerung, Verbinder, Seitenverweis, Zusammenführung, Dreieck, Blockpfeil …) – anklicken oder aufs Board ziehen, dann lostippen |
+| Lostippen | Post-it, Form, Pfeil oder Rahmen auswählen und einfach schreiben – der Text wird ersetzt (wie in Miro), statt dass Buchstaben Werkzeuge umschalten. Enter oder Doppelklick bearbeitet den vorhandenen Text |
+| Text | In der Leiste über der Auswahl: **Schriftart** (Standard, Klar, Handschrift, Plakativ, Locker, Code), **Größe**, **fett / kursiv / unterstrichen** (bei Standard und Klar), Ausrichtung, Textfarbe, **Hervorheben** (farbiger Hintergrund hinter freiem Text). Gilt immer für den ganzen Text eines Elements |
+| Stifte | Stift, **Bleistift** und **Textmarker** (halbtransparent), je drei Stärken und eigene Farben; gezeichnete Striche lassen sich nachträglich ändern |
 | Bedienung wie Miro | **Eine Werkzeugleiste links** mit allem (Auswählen, Post-it, Text, Formen, Pfeil, Linie, Stift, Rahmen, Radierer, Tabelle, Mindmap, Wertstrom, Datei, Link). Keine Leisten oben/unten, keine Eigenschaften-Seitenleiste – Farben und Pfeil-Optionen erscheinen in der Leiste über der Auswahl |
-| Verbinden | Ausgewähltes Post-it oder Form zeigt **vier Punkte**: auf ein anderes Element ziehen = geschwungener Pfeil, der beim Verschieben mitgeht; ins Leere ziehen oder klicken = neues Post-it gleich verbunden. Pfeil anklicken → Bogen/Gerade, gestrichelt, Spitzen, Farbe |
+| Verbinden | Ausgewähltes Post-it oder Form zeigt **vier Punkte**: auf ein anderes Element ziehen = Pfeil; über dem Ziel erscheinen **Fangpunkte** (Seitenmitten und Ecken), der Pfeil rastet am nächsten ein. Auch mit dem Pfeil-Werkzeug. Der Pfeil bleibt an seinem Punkt, wenn Formen wandern; ein verschobener Mittelpunkt (Biegung) bleibt erhalten. Ins Leere ziehen oder klicken = neues Post-it bzw. gleiche Form gleich verbunden. Pfeil anklicken → Bogen/Gerade, gestrichelt, Spitzen, Farbe, Beschriftung (lostippen) |
 | Post-its | Werkzeugleiste: „Post-it“ anklicken und lostippen oder aufs Board ziehen; 8 Farben, Handschrift, leicht angehobene Ecken. Ausgewählte Post-its lassen sich über die Leiste darüber umfärben |
 | Tabellen | „Tabelle“ in der Werkzeugleiste: Doppelklick oder Lostippen bearbeitet eine Zelle, **Tab** springt weiter (am Ende entsteht eine neue Zeile), Pfeiltasten wechseln die Zelle. Zeilen und Spalten über die Leiste einfügen/löschen. Aus Excel kopierte Zellen mit **Strg + V** einfügen → fertige Tabelle |
-| Wertstromanalyse | „Wertstrom“ in der Werkzeugleiste: alle üblichen Symbole (Prozess, Datenkasten, Lieferant/Kunde, Bestand, Push-Pfeil, Supermarkt, Pull, FIFO, Puffer, LKW, Produktionssteuerung, Info manuell/elektronisch, Produktions-/Entnahme-/Signalkanban, Kanban-Posten, Kanban im Los, Nivellierung, Go & See, Kaizen-Blitz, Mitarbeiter, Zeitlinie) oder ein fertiges Gerüst für den Ist-Wertstrom. Jedes Symbol ist eine Gruppe – Doppelklick ändert die Beschriftung |
+| Wertstromanalyse | „Wertstrom“ in der Werkzeugleiste: alle üblichen Symbole (Prozess, Datenkasten, Lieferant/Kunde, Bestand, Push-Pfeil, Supermarkt, Pull, FIFO, Puffer, LKW, Produktionssteuerung, Info manuell/elektronisch, Produktions-/Entnahme-/Signalkanban, Kanban-Posten, Kanban im Los, Nivellierung, Go & See, Kaizen-Blitz, Mitarbeiter, Zeitlinie) oder ein fertiges Gerüst für den Ist-Wertstrom. Das Menü zeigt jedes Symbol als Vorschau; anklicken oder aufs Board ziehen. Jedes Symbol ist eine Gruppe – Doppelklick ändert die Beschriftung |
 | Reaktionen | 👍 ❤️ 😂 😮 🎉 👀 ✅ ❓ 👎 🔥 an Post-its und Karten, z. B. als Lesebestätigung. Auch mit Leserechten möglich; Klick auf eine Reaktion = mitreagieren, Namen im Tooltip |
 | Wer arbeitet woran | Mauszeiger mit Namen, farbiger Rahmen um das, was andere gerade ausgewählt haben, mit Namensschild (Vorname, beim Schreiben mit Stift). Text erscheint schon während des Tippens |
 | Dateien | PDF, Word, Excel, PowerPoint, Text, CSV, ZIP, Videos … über „Datei“, Drag & Drop aus dem Explorer oder Strg + V. Karte mit echter Vorschau (PDF: erste Seite, Word: Text, Excel: Tabelle, PowerPoint: erste Folie). Doppelklick öffnet PDFs, Bilder und Videos im Board, alles andere wird heruntergeladen |
 | Links, Videos, Power BI | „Link“ oder einfach einfügen/ablegen: YouTube- und Vimeo-Links werden als Video eingebettet, **Power-BI-Berichte** als lebender Bericht (siehe unten), SharePoint-/Office-Links und Webseiten als Karte |
-| Mindmaps | „Mindmap“: Gliederung eintippen → Mindmap wird beidseitig angeordnet. Knoten auswählen: **Alt + →** Unterpunkt, **Alt + ↓** Nachbarpunkt, „Ordnen“ ordnet neu an |
+| Mindmaps | „Mindmap“: Gliederung eintippen → Mindmap wird beidseitig mit geschwungenen Ästen angeordnet. Knoten auswählen: **+-Punkte** (außen Unterpunkt, oben/unten Nachbar), **Alt + →** Unterpunkt, **Alt + ↓** Nachbarpunkt, „Ordnen“ ordnet neu an |
 | Übersicht | **Meine Boards** (persönlicher Bereich), **Mit mir geteilt**, Team-Räume; Boards mit echtem Vorschaubild |
 | Rechte | Jedes Board einzeln teilen: Personen mit **Lesen** oder **Bearbeiten** einladen. Zusätzlich Team-Räume mit Rollen **Besitzer / Bearbeiten / Lesen** und optional „alle Angemeldeten dürfen lesen/bearbeiten“. Es gilt das höhere Recht; Änderungen wirken sofort, auch bei offenen Boards |
-| Export | PNG, SVG, Excalidraw-Datei (Menü links oben) |
-| Admins | Keycloak-Rolle `OIDC_ADMIN_ROLE` oder `ADMIN_USERS` → sehen und verwalten alle Räume |
+| Export | PNG, SVG, Excalidraw-Datei (Menü links oben). Grenzen: Rahmenfarben und Schatten liegen auf dem Papier und fehlen im Bild; im SVG-Export erscheinen fette/kursive/unterstrichene Texte in einer Ersatzschrift |
+| Admins | Keycloak-Rolle `OIDC_ADMIN_ROLE` oder `ADMIN_USERS` → sehen und verwalten alle Räume. Persönliche Bereiche anderer erscheinen als „Boards von …“ (nie als „Meine Boards“) |
 
 **Power BI:** Bericht in Power BI öffnen und die Adresse aus dem Browser einfügen – oder *Datei → Bericht einbetten → Website oder Portal* und den Link bzw. den iframe-Code einfügen. Jeder sieht den Bericht mit dem **eigenen** Microsoft-Konto und den eigenen Power-BI-Rechten; MakaBoard speichert keine Daten daraus. Voraussetzung: MakaBoard läuft über **HTTPS**, und der Browser darf sich in eingebetteten Seiten bei Microsoft anmelden (bei Edge/Chrome mit Firmenkonto üblich). „Im Web veröffentlichen“-Links (`/view?r=…`) funktionieren ohne Anmeldung – nur für öffentliche Daten verwenden.
 
 **Noch nicht enthalten** (Miro hat das): Vorlagen-Bibliothek, Abstimmungen, Timer, Präsentationsmodus, Kommentare, Versionsverlauf pro Board,
 Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Collabora oder OnlyOffice).
+
+### Neu in 0.3.1
+
+- **Flussdiagramm-Formen** (17 Stück) zum Anklicken oder Aufs-Board-Ziehen
+- **Fangpunkte**: Pfeile rasten an Seitenmitten und Ecken ein und bleiben dort, auch wenn Formen wandern
+- Pfeil-Mittelpunkt verschieben ließ den Pfeil verschwinden – behoben (ältere Pfeile werden beim Öffnen automatisch repariert)
+- **Lostippen** auf Post-its, Formen, Pfeilen und Rahmen statt Werkzeug-Kürzeln
+- **Textformat**: Schriftart, Größe, fett, kursiv, unterstrichen, Ausrichtung, Farbe, Hervorheben
+- **Stifte**: Stift, Bleistift, Textmarker mit Stärken und Farben
+- **Rahmen** einfärben
+- **Mindmaps** durchgehend mit geschwungenen Ästen (ältere Mindmaps werden beim Öffnen umgestellt), +-Punkte für neue Zweige
+- **Wertstrom-Menü** mit Vorschau jedes Symbols, Symbole aufs Board ziehen
+- **Geteilte Boards**: „Zurück“ führt zu „Mit mir geteilt“, Freigabe per Benutzername oder E-Mail erreicht die richtige Person (auch vor der ersten Anmeldung)
 
 ### Neu in 0.3.0
 
@@ -167,7 +184,13 @@ Sicherungen zusätzlich auf ein anderes System kopieren (z. B. Fileserver-Backup
   `board_attachments` (hochgeladene Dateien als `bytea` – stecken damit automatisch in jeder Datenbank-Sicherung), `session`
 - Dateien, die seit 14 Tagen auf keinem Board mehr liegen, werden automatisch gelöscht.
 - Punktpapier und Schatten zeichnet eine eigene Ebene unter der (transparenten) Excalidraw-Fläche – rein optisch, nichts davon wird gespeichert.
-  Bild-Export (PNG/SVG) daher mit transparentem Hintergrund.
+  Bild-Export (PNG/SVG) daher mit transparentem Hintergrund. Rahmenfarben zeichnet dieselbe Ebene.
+- Verbinder: Pfeile tragen in `customData.conn` ihre Andockpunkte (Anteil an Breite/Höhe der Form) und eine Biegung;
+  `client/src/tools/connectors.ts` zieht sie nach jeder Änderung nach (Ergebnis auf allen Rechnern gleich).
+- Flussdiagramm-Formen (`client/src/tools/flow.ts`): Gruppe aus Umriss (geschlossene Linie) und unsichtbarem Rechteck
+  für Text und Andocken – echte Excalidraw-Elemente, daher Export, Rückgängig und Zusammenarbeit wie gewohnt.
+- Fett/kursiv/unterstrichen: eigene Schriftschnitte (`client/src/fonts/`, erzeugt mit `scripts/make-font-variants.py`),
+  bei Excalidraw als zusätzliche Schriften angemeldet (`client/src/tools/textstyle.ts`).
 - Live-Abgleich: Elemente mit Versionsnummer, Konfliktauflösung wie in Excalidraw (höhere Version gewinnt);
   der Server speichert alle 2 Sekunden. Gelöschte Elemente werden nach 24 h endgültig entfernt.
 - Ausgelegt für **eine** App-Instanz (kein Cluster). Für ein Werk mit einigen hundert Nutzern ausreichend.
@@ -190,14 +213,16 @@ npm run build
 npm run mock-oidc &                       # Test-OIDC auf Port 4000
 APP_BASE_URL=http://localhost:3000 OIDC_ISSUER_URL=http://localhost:4000 OIDC_CLIENT_ID=makaboard \
 OIDC_CLIENT_SECRET=makaboard-test-secret OIDC_ALLOW_INSECURE=true DATABASE_URL=postgres://... \
-SESSION_SECRET=$(openssl rand -hex 32) npm start &
+ADMIN_USERS=chef@example.com SESSION_SECRET=$(openssl rand -hex 32) npm start &
 NODE_PATH=$(npm root -g) npm run test:e2e   # braucht: npm i -g playwright, Chrome unter /usr/bin/google-chrome
 ```
 
 Der Test prüft u. a. Anmeldung, Räume, Rollen, Punktpapier und Schatten, Post-its, Mindmaps, Live-Abgleich zwischen vier Nutzern,
 Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Videos, Drag & Drop, Bilder, Leserechte,
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
-Reaktionen, Rechteänderungen ohne Neuladen, Vorschaubilder, Speicherung und Abmeldung (87 Prüfungen). Testdateien liegen in `tests/fixtures/`.
+Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
+Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
+(106 Prüfungen). Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 
 ## Lizenzen
 

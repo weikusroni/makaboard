@@ -74,6 +74,8 @@ export interface BoardInfo {
   canDelete: boolean;
   /** false: nur über eine direkte Freigabe erreichbar */
   viaRoom: boolean;
+  /** room = über einen eigenen Raum, shared = direkt geteilt, admin = nur über Admin-Rechte */
+  via?: "room" | "shared" | "admin";
   personalRoom: boolean;
   canShare: boolean;
 }

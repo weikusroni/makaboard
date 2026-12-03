@@ -223,3 +223,47 @@ export const IconEraser = (p: P) => (
     <path d="M8 20h12M5.5 15.5l9-9a2 2 0 012.8 0l1.2 1.2a2 2 0 010 2.8L11 18H8z" />
   </Icon>
 );
+export const IconAlignLeft = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 6h16M4 10h10M4 14h16M4 18h10" />
+  </Icon>
+);
+export const IconAlignCenter = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 6h16M7 10h10M4 14h16M7 18h10" />
+  </Icon>
+);
+export const IconAlignRight = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 6h16M10 10h10M4 14h16M10 18h10" />
+  </Icon>
+);
+/** Textmarker (Hervorheben) */
+export const IconHighlighter = (p: P) => (
+  <Icon {...p}>
+    <path d="M9 14l-3 3v3h3l3-3" />
+    <path d="M9 14l6.5-9.5a2 2 0 0 1 2.8-.4l1.6 1.2a2 2 0 0 1 .4 2.8L14 17z" />
+  </Icon>
+);
+/** Bleistift (spitz, mit Hülse) */
+export const IconPencilTip = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 20l1.5-5L16 4.5a2.1 2.1 0 0 1 3 3L8.5 18z" />
+    <path d="M4 20l3.5-1.2M14 6.5l3 3" />
+  </Icon>
+);
+/** Filzstift */
+export const IconMarker = (p: P) => (
+  <Icon {...p}>
+    <path d="M6 18l-2 2h4l1.5-1.5" />
+    <path d="M6 18l2-5 8.5-8.5a2.1 2.1 0 0 1 3 3L11 16z" />
+  </Icon>
+);
+/** Unterprozess-/Formen-Symbol für Flussdiagramme */
+export const IconFlowchart = (p: P) => (
+  <Icon {...p}>
+    <rect x="3" y="3" width="8" height="6" rx="1.5" />
+    <path d="M17 13l4 4-4 4-4-4z" />
+    <path d="M7 9v4a2 2 0 0 0 2 2h4" />
+  </Icon>
+);

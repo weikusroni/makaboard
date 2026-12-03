@@ -114,6 +114,17 @@ async function openBoard(page, boardId) {
   await page.waitForFunction(() => Boolean(window.__tb), null, { timeout: 20000 });
 }
 
+/** Szenenkoordinaten → Bildschirmkoordinaten (für Mausaktionen auf dem Board). */
+async function sceneToClient(page, x, y) {
+  return page.evaluate(
+    ([sx, sy]) => {
+      const s = window.__tb.api.getAppState();
+      return { x: s.offsetLeft + (sx + s.scrollX) * s.zoom.value, y: s.offsetTop + (sy + s.scrollY) * s.zoom.value };
+    },
+    [x, y],
+  );
+}
+
 async function socketFor(context) {
   const cookies = await context.cookies(APP);
   const sid = cookies.find((c) => c.name === "makaboard.sid");
@@ -657,6 +668,340 @@ async function socketFor(context) {
     await a.request.delete(`${APP}/api/boards/${boardId}/members/${encodeURIComponent("berta@example.com")}`, { headers: { Origin: APP } });
     const kicked = await d.waitForSelector(".overlay .card h2", { timeout: 8000 }).then(() => true).catch(() => false);
     check(kicked, "Freigabe entzogen – Berta verliert den Zugriff sofort");
+
+    // 7h) Formen, Verbinder, Lostippen, Textformat, Rahmenfarbe, Stifte – auf einem eigenen Board von Markus
+    {
+      const e = await markus.context.newPage();
+      e.errors = [];
+      e.on("console", (msg) => {
+        if (msg.type() === "error" && e.url().startsWith(APP) && !/esm\.sh\/@excalidraw|unload|favicon|Failed to load resource/.test(msg.text())) e.errors.push(msg.text());
+      });
+      e.on("pageerror", (err) => e.errors.push(`pageerror: ${err.message}`));
+      await e.goto(`${APP}/`);
+      await e.getByRole("button", { name: "Neues Board" }).first().click();
+      await e.fill("input[maxlength='120']", "Formen und Text");
+      await e.getByRole("button", { name: "Anlegen", exact: true }).click();
+      await e.waitForURL(/\/b\//);
+      await e.waitForSelector(".status-dot.connected", { timeout: 20000 });
+      await e.waitForFunction(() => Boolean(window.__tb), null, { timeout: 20000 });
+      await e.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: 200, scrollY: 150 } }));
+      await sleep(300);
+      const scene = () => e.evaluate(() => window.__tb.api.getSceneElements());
+      const blank = async () => {
+        await e.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {}, editingGroupId: null } }));
+        await sleep(150);
+      };
+
+      // Menüs: Vorschau für jede Form und jedes Wertstrom-Symbol
+      await e.locator(".toolbar").getByLabel("Form wählen").click();
+      const shapeMenu = await e.evaluate(() => ({ items: document.querySelectorAll(".shape-item").length, svgs: document.querySelectorAll(".shape-item .shape-icon svg").length }));
+      check(shapeMenu.items >= 17 && shapeMenu.items === shapeMenu.svgs, "Formen-Menü: Flussdiagramm-Formen mit Vorschau", JSON.stringify(shapeMenu));
+      // Start/Ende per Klick, dann einfach lostippen
+      await e.getByRole("menuitem", { name: "Start / Ende" }).click();
+      await sleep(300);
+      await e.keyboard.type("Start");
+      await sleep(400);
+      await e.keyboard.press("Escape");
+      await sleep(300);
+      let els = await scene();
+      const term = els.find((x) => x.customData && x.customData.tb === "flow" && x.customData.kind === "terminator" && x.customData.part === "label");
+      const termText = term && els.find((x) => x.type === "text" && x.containerId === term.id);
+      const termParts = term ? els.filter((x) => x.groupIds[0] === term.groupIds[0]).length : 0;
+      check(!!termText && termText.text === "Start" && termParts === 3, "Start/Ende eingefügt (Umriss + Textfeld als Gruppe), Lostippen beschriftet die Form", JSON.stringify({ text: termText && termText.text, termParts }));
+      // Daten-Form per Ziehen aufs Board
+      await blank();
+      await e.locator(".toolbar").getByLabel("Form wählen").click();
+      const canvasBox = await e.locator(".board-canvas .excalidraw__canvas.interactive").boundingBox();
+      const dropAt = await sceneToClient(e, term.x + 420, term.y + term.height / 2);
+      await e.getByRole("menuitem", { name: "Daten (Ein-/Ausgabe)" }).dragTo(e.locator(".board-canvas .excalidraw__canvas.interactive"), { targetPosition: { x: dropAt.x - canvasBox.x, y: dropAt.y - canvasBox.y } });
+      await sleep(500);
+      els = await scene();
+      const data = els.find((x) => x.customData && x.customData.kind === "data" && x.customData.part === "label");
+      const dataCenter = data && { x: data.x + data.width / 2, y: data.y + data.height / 2 };
+      check(!!data && Math.abs(dataCenter.x - (term.x + 420)) < 3 && Math.abs(dataCenter.y - (term.y + term.height / 2)) < 3, "Form per Ziehen aus dem Menü genau an der Ablagestelle eingefügt");
+
+      // Verbinden mit Fangpunkten: Punkt rechts am Start ziehen, über der Daten-Form erscheinen 8 Andockpunkte
+      await blank();
+      const tc = await sceneToClient(e, term.x + term.width / 2, term.y + term.height / 2);
+      await e.mouse.click(tc.x, tc.y);
+      await sleep(300);
+      const dot = await e.locator('.connect-dot[aria-label="Verbinden nach rechts"]').boundingBox();
+      const leftMid = await sceneToClient(e, data.x, data.y + data.height / 2);
+      await e.mouse.move(dot.x + dot.width / 2, dot.y + dot.height / 2);
+      await e.mouse.down();
+      await e.mouse.move(leftMid.x - 40, leftMid.y + 6, { steps: 6 });
+      await e.mouse.move(leftMid.x + 4, leftMid.y + 3, { steps: 3 });
+      await sleep(150);
+      const snaps = await e.evaluate(() => ({ all: document.querySelectorAll(".connect-preview circle.snap").length, hot: document.querySelectorAll(".connect-preview circle.snap.hot").length }));
+      await e.mouse.up();
+      await sleep(500);
+      els = await scene();
+      let arrow = els.find((x) => x.type === "arrow");
+      const end = arrow && { x: arrow.x + arrow.points[arrow.points.length - 1][0], y: arrow.y + arrow.points[arrow.points.length - 1][1] };
+      const conn = arrow && arrow.customData && arrow.customData.conn;
+      check(
+        snaps.all === 8 && snaps.hot === 1 && !!arrow && arrow.startBinding.elementId === term.id && arrow.endBinding.elementId === data.id && conn && conn.e[0] === 0 && conn.e[1] === 0.5 && Math.abs(end.y - (data.y + data.height / 2)) < 1,
+        "Fangpunkte beim Verbinden (Seitenmitten + Ecken), Pfeil rastet an der linken Seitenmitte ein",
+        JSON.stringify({ snaps, conn }),
+      );
+      // Ziel verschieben: Pfeil bleibt an seinem Punkt
+      await e.evaluate((id) => {
+        const api = window.__tb.api;
+        api.updateScene({ elements: api.getSceneElements().map((x) => (x.groupIds[0] && x.groupIds[0] === api.getSceneElements().find((y) => y.id === id).groupIds[0] ? { ...x, y: x.y + 160, version: x.version + 1, versionNonce: x.versionNonce + 1 } : x)) });
+      }, data.id);
+      await sleep(400);
+      els = await scene();
+      arrow = els.find((x) => x.type === "arrow");
+      const moved = els.find((x) => x.id === data.id);
+      const end2 = { x: arrow.x + arrow.points[arrow.points.length - 1][0], y: arrow.y + arrow.points[arrow.points.length - 1][1] };
+      check(Math.abs(end2.y - (moved.y + moved.height / 2)) < 1 && Math.abs(end2.x - (moved.x - 4)) < 1.5, "Verschobene Form: Pfeil bleibt am gewählten Andockpunkt", JSON.stringify({ end2, target: [moved.x, moved.y + moved.height / 2] }));
+
+      // Mittelpunkt des Pfeils ziehen (früher verschwand der Pfeil): bleibt, Biegung wird gemerkt
+      await blank();
+      const mid = await sceneToClient(e, arrow.x + arrow.points[1][0], arrow.y + arrow.points[1][1]);
+      await e.mouse.click(mid.x, mid.y);
+      await sleep(300);
+      await e.mouse.move(mid.x, mid.y);
+      await e.mouse.down();
+      await e.mouse.move(mid.x - 30, mid.y - 70, { steps: 8 });
+      await e.mouse.up();
+      await sleep(500);
+      const bent = await e.evaluate((id) => {
+        const x = window.__tb.api.getSceneElementsIncludingDeleted().find((y) => y.id === id);
+        return { deleted: x.isDeleted, first: x.points[0], bend: x.customData && x.customData.conn && x.customData.conn.bend, bound: !!x.startBinding && !!x.endBinding };
+      }, arrow.id);
+      check(!bent.deleted && bent.first[0] === 0 && bent.first[1] === 0 && Array.isArray(bent.bend) && bent.bound, "Pfeil-Mittelpunkt verschieben: Pfeil bleibt, Biegung bleibt erhalten", JSON.stringify(bent));
+
+      // Ältere Pfeile mit Versatz (bis 0.3) werden automatisch repariert
+      const legacy = await e.evaluate(async () => {
+        const api = window.__tb.api;
+        const [made] = window.__tb.convertToExcalidrawElements([{ type: "arrow", x: -180, y: 700, points: [[0, 0], [150, 40]] }], { regenerateIds: true });
+        // So lagen Pfeile aus 0.3 vor: erster Punkt um 0,5 versetzt
+        const old = { ...made, points: [[0.5, 0.5], [150, 40]] };
+        api.updateScene({ elements: [...api.getSceneElements(), old] });
+        await new Promise((r) => setTimeout(r, 400));
+        const now = api.getSceneElements().find((x) => x.id === old.id);
+        return { after: now.points[0], x: now.x };
+      });
+      check(legacy.after[0] === 0 && legacy.after[1] === 0 && legacy.x === -179.5, "Alte, nicht normalisierte Pfeile werden beim Laden repariert", JSON.stringify(legacy));
+
+      // Mindmap-Äste aus 0.3.0 (gerade, mit Pfeilspitze) werden beim Öffnen geschwungen
+      const oldBranch = await e.evaluate(async () => {
+        const api = window.__tb.api;
+        const made = window.__tb.convertToExcalidrawElements([
+          { type: "rectangle", id: "mm-old-a", x: -420, y: 900, width: 120, height: 50 },
+          { type: "rectangle", id: "mm-old-b", x: -200, y: 1000, width: 120, height: 50 },
+          { type: "arrow", x: -300, y: 925, points: [[0, 0], [100, 100]], start: { id: "mm-old-a" }, end: { id: "mm-old-b" } },
+        ], { regenerateIds: false }).map((x) => (x.type === "arrow" ? { ...x, customData: { tb: "mindmap-link" } } : x));
+        api.updateScene({ elements: [...api.getSceneElements(), ...made] });
+        await new Promise((r) => setTimeout(r, 400));
+        const link = api.getSceneElements().find((x) => x.type === "arrow" && x.startBinding && x.startBinding.elementId === "mm-old-a");
+        return { style: link && link.customData && link.customData.conn && link.customData.conn.style, points: link && link.points.length, head: link && link.endArrowhead };
+      });
+      check(oldBranch.style === "branch" && oldBranch.points === 9 && oldBranch.head === null, "Alte Mindmap-Äste werden beim Öffnen geschwungen", JSON.stringify(oldBranch));
+
+      // Pfeil-Werkzeug: Ende rastet an der oberen Seitenmitte einer Form ein
+      await blank();
+      await e.evaluate(() => {
+        window.__tb.insertPostit("#fff2a8", 0, 420, "A");
+        window.__tb.insertPostit("#fff2a8", 420, 640, "B");
+      });
+      await sleep(400);
+      const notes = await e.evaluate(() => window.__tb.api.getSceneElements().filter((x) => x.customData && x.customData.tb === "postit").map((x) => ({ id: x.id, x: x.x, y: x.y, w: x.width, h: x.height })));
+      const [pa, pb] = notes;
+      await blank();
+      const from = await sceneToClient(e, pa.x + pa.w - 2, pa.y + pa.h / 2);
+      const to = await sceneToClient(e, pb.x + pb.w / 2 + 3, pb.y + 2);
+      await e.locator(".toolbar").getByRole("button", { name: "Pfeil" }).click();
+      await e.mouse.move(from.x, from.y);
+      await e.mouse.down();
+      await e.mouse.move(to.x - 20, to.y - 20, { steps: 8 });
+      await e.mouse.move(to.x, to.y, { steps: 3 });
+      await sleep(150);
+      const snapDots = await e.locator(".snap-dot").count();
+      await e.mouse.up();
+      await sleep(500);
+      const drawn = await e.evaluate((ids) => {
+        const x = window.__tb.api.getSceneElements().filter((y) => y.type === "arrow" && y.startBinding && y.startBinding.elementId === ids[0]).pop();
+        return x && { conn: x.customData && x.customData.conn, end: x.endBinding && x.endBinding.elementId === ids[1] };
+      }, [pa.id, pb.id]);
+      check(snapDots >= 8 && !!drawn && drawn.end && drawn.conn && drawn.conn.e[0] === 0.5 && drawn.conn.e[1] === 0, "Pfeil-Werkzeug: Andockpunkte sichtbar, Ende rastet oben mittig ein", JSON.stringify({ snapDots, drawn }));
+
+      // Lostippen statt Werkzeug-Kürzel: Post-it auswählen, „rot“ tippen
+      await e.keyboard.press("Escape");
+      await blank();
+      await e.evaluate((id) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [id]: true } } }), pa.id);
+      await sleep(200);
+      await e.keyboard.type("rot");
+      await sleep(400);
+      await e.keyboard.press("Escape");
+      await sleep(300);
+      const typed = await e.evaluate((id) => {
+        const els2 = window.__tb.api.getSceneElements();
+        return { text: (els2.find((x) => x.type === "text" && x.containerId === id) || {}).text, tool: window.__tb.api.getAppState().activeTool.type };
+      }, pa.id);
+      check(typed.text === "rot" && typed.tool === "selection", "Lostippen: Buchstaben ersetzen den Text statt Werkzeuge umzuschalten", JSON.stringify(typed));
+
+      // Textformat: Größe, Schriftart, fett/kursiv/unterstrichen
+      await e.evaluate((id) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [id]: true } } }), pa.id);
+      await sleep(300);
+      const handDisabled = await e.locator(".selection-bar").getByTitle(/Fett gibt es/).isDisabled();
+      await e.locator(".selection-bar").getByTitle("Schriftgröße").click();
+      await e.locator(".bar-pop").getByRole("menuitemradio", { name: "48" }).click();
+      await sleep(400);
+      await e.locator(".selection-bar").getByTitle("Schriftart").click();
+      await e.locator(".bar-pop").getByRole("menuitemradio", { name: "Standard" }).click();
+      await sleep(400);
+      for (const t of ["Fett", "Kursiv", "Unterstrichen"]) {
+        await e.locator(".selection-bar").getByTitle(t, { exact: true }).click();
+        await sleep(350);
+      }
+      const styled = await e.evaluate((id) => {
+        const t = window.__tb.api.getSceneElements().find((x) => x.type === "text" && x.containerId === id);
+        return { fontFamily: t.fontFamily, fontSize: t.fontSize };
+      }, pa.id);
+      check(handDisabled && styled.fontFamily === 107 && styled.fontSize === 48, "Textformat: Größe 48, Schrift „Standard“ fett + kursiv + unterstrichen (Handschrift ohne Fett)", JSON.stringify({ handDisabled, ...styled }));
+
+      // Freier Text hervorheben und wieder entfernen
+      await blank();
+      const tp = await sceneToClient(e, -40, 600);
+      await e.locator(".toolbar").getByRole("button", { name: "Text" }).click();
+      await e.mouse.click(tp.x, tp.y);
+      await e.waitForSelector("textarea.excalidraw-wysiwyg", { timeout: 5000 });
+      await e.keyboard.type("Wichtig");
+      await e.keyboard.press("Escape");
+      await sleep(300);
+      const tid = await e.evaluate(() => window.__tb.api.getSceneElements().find((x) => x.type === "text" && x.originalText === "Wichtig").id);
+      await e.evaluate((id) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [id]: true } } }), tid);
+      await sleep(300);
+      await e.locator(".selection-bar").getByTitle("Hervorheben").click();
+      await e.locator(".bar-pop").getByLabel("Hervorheben Gelb").click();
+      await sleep(400);
+      const hl = await e.evaluate((id) => {
+        const els2 = window.__tb.api.getSceneElements();
+        const t = els2.find((x) => x.id === id);
+        const c = els2.find((x) => x.id === t.containerId);
+        return { bg: c && c.backgroundColor, tb: c && c.customData && c.customData.tb };
+      }, tid);
+      await e.locator(".selection-bar").getByTitle("Hervorheben").click();
+      await e.locator(".bar-pop").getByLabel("Ohne Hervorhebung").click();
+      await sleep(400);
+      const freed = await e.evaluate((id) => window.__tb.api.getSceneElements().find((x) => x.id === id).containerId, tid);
+      check(hl.bg === "#fff3a3" && hl.tb === "highlight" && freed === null, "Text hervorheben (farbiger Hintergrund) und wieder entfernen", JSON.stringify({ hl, freed }));
+
+      // Rahmen einfärben
+      await blank();
+      const f1 = await sceneToClient(e, 900, 380);
+      await e.locator(".toolbar").getByRole("button", { name: "Rahmen" }).click();
+      await e.mouse.move(f1.x, f1.y);
+      await e.mouse.down();
+      await e.mouse.move(f1.x + 260, f1.y + 180, { steps: 6 });
+      await e.mouse.up();
+      await sleep(400);
+      await e.evaluate(() => {
+        const f = window.__tb.api.getSceneElements().find((x) => x.type === "frame");
+        window.__tb.api.updateScene({ appState: { selectedElementIds: { [f.id]: true } } });
+      });
+      await sleep(300);
+      await e.locator(".selection-bar").getByLabel("Rahmenfarbe Blau").click();
+      await sleep(400);
+      const framePx = await e.evaluate(([x, y]) => {
+        const f = window.__tb.api.getSceneElements().find((el) => el.type === "frame");
+        const c = document.querySelector("canvas.paper-layer");
+        const r = c.getBoundingClientRect();
+        const dpr = c.width / r.width;
+        const px = c.getContext("2d").getImageData(Math.round((x - r.left) * dpr), Math.round((y - r.top) * dpr), 1, 1).data;
+        return { bg: f.backgroundColor, px: [px[0], px[1], px[2]] };
+      }, [f1.x + 130, f1.y + 90]);
+      check(framePx.bg === "#e7f5ff" && framePx.px[0] === 231 && framePx.px[2] === 255, "Rahmenfarbe ändern: Fläche wird eingefärbt", JSON.stringify(framePx));
+
+      // Stifte: Textmarker halbtransparent, danach zeichnen Formen wieder deckend
+      await blank();
+      await e.locator(".toolbar").getByLabel("Stift wählen").click();
+      await e.getByRole("menuitemradio", { name: "Textmarker" }).click();
+      const m1 = await sceneToClient(e, -50, 615);
+      await e.mouse.move(m1.x, m1.y);
+      await e.mouse.down();
+      await e.mouse.move(m1.x + 120, m1.y + 2, { steps: 10 });
+      await e.mouse.up();
+      await sleep(300);
+      const marker = await e.evaluate(() => {
+        const st = window.__tb.api.getSceneElements().filter((x) => x.type === "freedraw").pop();
+        return st && { opacity: st.opacity, color: st.strokeColor, width: st.strokeWidth };
+      });
+      await e.keyboard.press("Escape");
+      await e.locator(".toolbar").getByRole("button", { name: "Auswählen" }).click();
+      await sleep(200);
+      const after = await e.evaluate(() => ({ opacity: window.__tb.api.getAppState().currentItemOpacity, width: window.__tb.api.getAppState().currentItemStrokeWidth }));
+      check(!!marker && marker.opacity === 40 && marker.width === 9 && after.opacity === 100 && after.width === 2, "Textmarker: halbtransparent und breit, danach Formen wieder normal", JSON.stringify({ marker, after }));
+
+      // Wertstrom-Menü: jedes Symbol mit Vorschau
+      await e.locator(".toolbar").getByRole("button", { name: "Wertstromanalyse" }).click();
+      const vsmMenu = await e.evaluate(() => ({ items: document.querySelectorAll(".vsm-item").length, svgs: document.querySelectorAll(".vsm-item .vsm-icon svg").length }));
+      check(vsmMenu.items >= 20 && vsmMenu.items === vsmMenu.svgs, "Wertstrom-Menü zeigt eine Vorschau je Symbol", JSON.stringify(vsmMenu));
+      await e.keyboard.press("Escape");
+
+      // Mindmap: Plus-Punkt legt Unterpunkt mit gleichem, geschwungenem Ast an
+      await e.locator(".toolbar").getByRole("button", { name: "Mindmap aus Gliederung" }).click();
+      await e.getByRole("button", { name: "Einfügen" }).click();
+      await sleep(800);
+      const branchId = await e.evaluate(() => {
+        const api = window.__tb.api;
+        const n = api.getSceneElements().find((x) => x.customData && x.customData.tb === "mindmap" && x.customData.depth === 1 && x.customData.side === 1);
+        api.updateScene({ appState: { selectedElementIds: { [n.id]: true } } });
+        return n.id;
+      });
+      await sleep(300);
+      await e.locator('.connect-dot[aria-label="Verbinden nach rechts"]').click();
+      await sleep(600);
+      const mm = await e.evaluate((id) => {
+        const els2 = window.__tb.api.getSceneElements();
+        const links = els2.filter((x) => x.type === "arrow" && x.customData && x.customData.tb === "mindmap-link");
+        const kids = els2.filter((x) => x.customData && x.customData.parentId === id);
+        return { kids: kids.length, links: links.length, branch: links.every((l) => l.customData.conn && l.customData.conn.style === "branch" && l.points.length > 3 && !l.endArrowhead) };
+      }, branchId);
+      check(mm.kids === 3 && mm.branch, "Mindmap: Plus-Punkt legt Unterpunkt an, alle Äste geschwungen ohne Pfeilspitze", JSON.stringify(mm));
+
+      check(e.errors.length === 0, "Keine Browser-Fehler beim Formen-und-Text-Board", e.errors.slice(0, 3).join(" | "));
+      await e.close();
+    }
+
+    // 7i) Geteilte Boards: Freigabe über den Benutzernamen, Zurück führt zu „Mit mir geteilt“
+    {
+      await a.request.put(`${APP}/api/boards/${boardId}/members`, { data: { principal: "Carla", role: "viewer" }, headers: { Origin: APP } });
+      const carla = await newUser(browser, "carla");
+      const f = carla.page;
+      const sharedList = await (await f.request.get(`${APP}/api/shared`)).json();
+      await f.goto(`${APP}/b/${boardId}`);
+      await f.waitForSelector(".board-title-room", { timeout: 15000 });
+      const place = await f.locator(".board-title-room").innerText();
+      await f.locator(".board-title-back").click();
+      await f.waitForURL(/\/shared$/, { timeout: 8000 }).catch(() => undefined);
+      await f.waitForSelector(".board-card-title", { timeout: 8000 }).catch(() => undefined);
+      const cards = await f.locator(".board-card-title").allInnerTexts();
+      check(
+        sharedList.some((x) => x.id === boardId) && place === "Mit mir geteilt" && f.url().endsWith("/shared") && cards.includes("Workshop Linie 3"),
+        "Freigabe per Benutzername erreicht die Person; Zurück führt zu „Mit mir geteilt“ mit dem Board",
+        JSON.stringify({ listed: sharedList.length, place, url: f.url().slice(APP.length), cards }),
+      );
+      // Admin (falls ADMIN_USERS=chef@example.com gesetzt): fremder persönlicher Bereich heißt nicht „Meine Boards“
+      const chef = await newUser(browser, "chef");
+      const meChef = await (await chef.page.request.get(`${APP}/api/me`)).json();
+      if (meChef.isAdmin) {
+        const own = await (await a.request.get(`${APP}/api/rooms`)).json();
+        const personalRoom = own.find((r) => r.personal);
+        const roomView = await (await chef.page.request.get(`${APP}/api/rooms/${personalRoom.id}`)).json();
+        const personalBoard = roomView.boards && roomView.boards[0];
+        const infoChef = personalBoard ? await (await chef.page.request.get(`${APP}/api/boards/${personalBoard.id}`)).json() : null;
+        check(
+          roomView.personal === false && /^Boards von /.test(roomView.name) && !!infoChef && infoChef.via === "admin" && infoChef.viaRoom === false,
+          "Admin: fremder persönlicher Bereich erscheint als „Boards von …“, nicht als eigene Boards",
+          JSON.stringify({ personal: roomView.personal, name: roomView.name, via: infoChef && infoChef.via }),
+        );
+      } else console.log("     (Admin-Prüfung übersprungen: ADMIN_USERS=chef@example.com nicht gesetzt)");
+      await carla.context.close();
+      await chef.context.close();
+    }
 
     // 8) Übersicht + Abmelden
     await a.screenshot({ path: `${SHOTS}/04c-board-komplett.png` });

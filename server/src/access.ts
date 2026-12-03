@@ -45,6 +45,14 @@ export interface BoardAccess {
   boardRole: BoardRole | null;
   createdBy: string | null;
   personalRoom: boolean;
+  /** Besitzer des persönlichen Bereichs (null bei Team-Räumen) */
+  personalOwner: string | null;
+  /**
+   * Wie die Person das Board erreicht – bestimmt, wo es in ihrer Übersicht steht:
+   * room = über einen ihrer Räume, shared = direkt geteilt, admin = nur über Admin-Rechte
+   * (fremder persönlicher Bereich, nicht geteilt).
+   */
+  via: "room" | "shared" | "admin";
 }
 
 export async function getBoardAccess(user: User, boardId: string): Promise<BoardAccess | null> {
@@ -55,9 +63,10 @@ export async function getBoardAccess(user: User, boardId: string): Promise<Board
     board_role: BoardRole | null;
     created_by: string | null;
     personal: boolean;
+    personal_owner: string | null;
   }>(
     `select b.room_id, r.open_to_all, m.role as member_role, bm.role as board_role, b.created_by,
-            (r.personal_owner is not null) as personal
+            (r.personal_owner is not null) as personal, r.personal_owner
        from boards b
        join rooms r on r.id = b.room_id
        left join room_members m on m.room_id = r.id and m.principal = $2
@@ -70,5 +79,17 @@ export async function getBoardAccess(user: User, boardId: string): Promise<Board
   const roomRole = effectiveRole(user, row.member_role, row.open_to_all);
   const role = maxRole(roomRole, row.board_role);
   if (!role) return null;
-  return { roomId: row.room_id, role, roomRole, boardRole: row.board_role, createdBy: row.created_by, personalRoom: row.personal };
+  // Fremder persönlicher Bereich: taucht in der eigenen Raumliste nie auf (auch nicht für Admins)
+  const foreignPersonal = row.personal_owner !== null && row.personal_owner !== user.id && row.member_role === null;
+  const via = foreignPersonal ? (row.board_role ? "shared" : "admin") : roomRole !== null ? "room" : "shared";
+  return {
+    roomId: row.room_id,
+    role,
+    roomRole,
+    boardRole: row.board_role,
+    createdBy: row.created_by,
+    personalRoom: row.personal,
+    personalOwner: row.personal_owner,
+    via,
+  };
 }

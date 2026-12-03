@@ -7,7 +7,7 @@ import { pool, query } from "./db.js";
 import { filesRouter } from "./files.js";
 import { currentUser as user, handle, HttpError, parse, uuidParam } from "./http.js";
 import { realtime } from "./realtime.js";
-import { colorForUser, searchUsers, type User } from "./users.js";
+import { canonicalPrincipal, colorForUser, searchUsers, type User } from "./users.js";
 
 const roleSchema = z.enum(["owner", "editor", "viewer"]);
 const openSchema = z.enum(["none", "viewer", "editor"]);
@@ -103,8 +103,10 @@ apiRouter.get(
       board_count: number;
       last_activity: Date | null;
       personal_owner: string | null;
+      owner_name: string | null;
     }>(
       `select r.id, r.name, r.description, r.open_to_all, m.role as member_role, r.personal_owner,
+              (select display_name from users ou where ou.id = r.personal_owner) as owner_name,
               (select count(*) from boards b where b.room_id = r.id)::int as board_count,
               (select max(b.updated_at) from boards b where b.room_id = r.id) as last_activity
          from rooms r
@@ -123,7 +125,7 @@ apiRouter.get(
         const role = candidates.sort((a, b) => rank[b] - rank[a])[0] ?? "viewer";
         return {
           id: r.id,
-          name: r.name,
+          name: r.personal_owner && r.personal_owner !== u.id ? `Boards von ${r.owner_name ?? "jemand anderem"}` : r.name,
           description: r.description,
           openToAll: r.open_to_all,
           role,
@@ -171,8 +173,9 @@ apiRouter.get(
     const u = user(req);
     const roomId = uuidParam(req, "roomId");
     const role = await requireRoomRole(u, roomId, Boolean, "Kein Zugriff");
-    const room = await query<{ id: string; name: string; description: string; open_to_all: string; personal_owner: string | null }>(
-      "select id, name, description, open_to_all, personal_owner from rooms where id = $1",
+    const room = await query<{ id: string; name: string; description: string; open_to_all: string; personal_owner: string | null; owner_name: string | null }>(
+      `select r.id, r.name, r.description, r.open_to_all, r.personal_owner, ou.display_name as owner_name
+         from rooms r left join users ou on ou.id = r.personal_owner where r.id = $1`,
       [roomId],
     );
     const boards = await query<{
@@ -191,13 +194,15 @@ apiRouter.get(
       [roomId],
     );
     const r = room.rows[0]!;
+    // Nur der eigene persönliche Bereich heißt „Meine Boards“ (Admins sehen sonst fremde unter diesem Namen)
+    const foreign = r.personal_owner !== null && r.personal_owner !== u.id;
     res.json({
       id: r.id,
-      name: r.name,
+      name: foreign ? `Boards von ${r.owner_name ?? "jemand anderem"}` : r.name,
       description: r.description,
       openToAll: r.open_to_all,
       role,
-      personal: r.personal_owner !== null,
+      personal: r.personal_owner === u.id,
       boards: boards.rows.map((b) => ({
         id: b.id,
         name: b.name,
@@ -281,6 +286,7 @@ apiRouter.put(
     const roomId = uuidParam(req, "roomId");
     await requireRoomRole(u, roomId, isOwner, "Nur Besitzer können Mitglieder verwalten");
     const input = parse(memberSchema, req.body);
+    input.principal = await canonicalPrincipal(input.principal);
     if (input.role !== "owner" && (await ownerCountWithout(roomId, input.principal)) === 0) {
       throw new HttpError(400, "Ein Raum braucht mindestens einen Besitzer");
     }
@@ -334,17 +340,21 @@ apiRouter.get(
     const boardId = uuidParam(req, "boardId");
     const access = await getBoardAccess(u, boardId);
     if (!access) throw new HttpError(404, "Board nicht gefunden");
-    const { rows } = await query<{ name: string; room_name: string }>(
-      "select b.name, r.name as room_name from boards b join rooms r on r.id = b.room_id where b.id = $1",
+    const { rows } = await query<{ name: string; room_name: string; owner_name: string | null }>(
+      `select b.name, r.name as room_name, ou.display_name as owner_name
+         from boards b join rooms r on r.id = b.room_id left join users ou on ou.id = r.personal_owner
+        where b.id = $1`,
       [boardId],
     );
+    const own = access.personalOwner === null || access.personalOwner === u.id;
     res.json({
       id: boardId,
       name: rows[0]!.name,
       roomId: access.roomId,
-      roomName: rows[0]!.room_name,
+      roomName: own ? rows[0]!.room_name : `Boards von ${rows[0]!.owner_name ?? "jemand anderem"}`,
       role: access.role,
-      viaRoom: access.roomRole !== null,
+      via: access.via,
+      viaRoom: access.via === "room",
       personalRoom: access.personalRoom,
       canShare: canEdit(access.role),
       canDelete: isOwner(access.roomRole) || (canEdit(access.role) && access.createdBy === u.id),
@@ -443,6 +453,7 @@ apiRouter.put(
     if (!access) throw new HttpError(404, "Board nicht gefunden");
     if (!canEdit(access.role)) throw new HttpError(403, "Nur wer das Board bearbeiten darf, kann es teilen");
     const input = parse(boardMemberSchema, req.body);
+    input.principal = await canonicalPrincipal(input.principal);
     await query(
       `insert into board_members (board_id, principal, role, added_by) values ($1, $2, $3, $4)
        on conflict (board_id, principal) do update set role = excluded.role`,
