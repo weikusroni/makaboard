@@ -31,6 +31,8 @@ import { insertFlowShape } from "../tools/flow";
 import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/postit";
 import { insertTable, isTableCell, parseTsv, tableIdOf } from "../tools/table";
 import { insertVsmSymbol, insertVsmTemplate } from "../tools/vsm";
+import { insertLean } from "../tools/lean";
+import { useLeanFrames } from "../board/useLeanFrames";
 
 const STATUS_TEXT: Record<CollabStatus, string> = {
   connecting: "Verbinde …",
@@ -153,6 +155,7 @@ export default function BoardPage() {
   useTables(excalidraw, wrapperRef, editable);
   useTypeToEdit(excalidraw, wrapperRef, editable);
   useConnectors(excalidraw, editable);
+  useLeanFrames(excalidraw, editable);
 
   // Neue, leere Tabelle: gleich in die erste Zelle schreiben
   const addTable = useCallback(async () => {
@@ -350,6 +353,7 @@ export default function BoardPage() {
               if (!excalidraw) return;
               void (kind === "template" ? insertVsmTemplate(excalidraw) : insertVsmSymbol(excalidraw, kind));
             }}
+            onLean={(kind) => void insertLean(excalidraw, kind)}
           />
         )}
 

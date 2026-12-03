@@ -962,6 +962,98 @@ async function socketFor(context) {
       }, branchId);
       check(mm.kids === 3 && mm.branch, "Mindmap: Plus-Punkt legt Unterpunkt an, alle Äste geschwungen ohne Pfeilspitze", JSON.stringify(mm));
 
+      // Lean-Werkzeuge: Problemlösungsstory (N5W / Ishikawa) und Kata-Storyboard als Raster-Vorlagen
+      {
+      let leanItems = 0;
+      const insertLeanVia = async (label) => {
+        await blank();
+        await e.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: -20000 - Math.random() * 5000, scrollY: -20000, zoom: { value: 1 } } }));
+        await e.locator(".toolbar").getByRole("button", { name: "Lean-Werkzeuge" }).click();
+        leanItems = await e.evaluate(() => document.querySelectorAll(".lean-item").length);
+        await e.getByRole("menuitem", { name: new RegExp(label) }).click();
+        await sleep(1000);
+        return e.evaluate(() => {
+          const api = window.__tb.api;
+          const sel = Object.keys(api.getAppState().selectedElementIds);
+          const frame = api.getSceneElements().find((x) => x.id === sel[0]);
+          return frame && frame.type === "frame" ? frame.id : null;
+        });
+      };
+      const leanInfo = (frameId) =>
+        e.evaluate((fid) => {
+          const all = window.__tb.api.getSceneElements();
+          const f = all.find((x) => x.id === fid);
+          const kids = all.filter((x) => x.frameId === fid);
+          return {
+            name: f.name,
+            locked: kids.filter((x) => x.locked).length,
+            links: kids.filter((x) => x.type === "arrow" && x.startBinding && x.endBinding && x.customData.conn).length,
+            cells: kids.filter((x) => x.type === "rectangle" && x.customData && x.customData.tb === "table").length,
+            bones: kids.filter((x) => x.type === "line" && x.locked).length,
+            texts: kids.filter((x) => x.type === "text").map((x) => x.text),
+            rel: kids.map((x) => `${Math.round(x.x - f.x)},${Math.round(x.y - f.y)}`).join(";"),
+            fx: f.x,
+            fy: f.y,
+          };
+        }, frameId);
+      const plsId = await insertLeanVia("Problemlösungsstory mit N5W-Baum");
+      const pls = await leanInfo(plsId);
+      check(
+        leanItems === 5 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 25 && pls.texts.includes("Grund-\nursache?") && pls.texts.includes("4  Wirksamkeit prüfen und absichern"),
+        "Problemlösungsstory mit N5W-Baum: Rahmen, gesperrte Felder, verbundener Warum-Baum, Maßnahmen-Tabelle",
+        JSON.stringify({ leanItems, ...pls, texts: pls.texts.length, rel: undefined }),
+      );
+      // Rahmen am Namen verschieben: alles (auch Gesperrtes) wandert mit
+      const grip = await sceneToClient(e, pls.fx + 40, pls.fy - 16 / (await e.evaluate(() => window.__tb.api.getAppState().zoom.value)));
+      await e.mouse.move(grip.x, grip.y);
+      await e.mouse.down();
+      await e.mouse.move(grip.x + 80, grip.y + 50, { steps: 8 });
+      await e.mouse.up();
+      await sleep(500);
+      const leanMoved = await leanInfo(plsId);
+      check(leanMoved.fx !== pls.fx && leanMoved.rel === pls.rel, "Vorlage am Rahmen verschoben: Felder, Texte und Baum bleiben an ihrem Platz", `${pls.fx}→${leanMoved.fx}`);
+      // Kopffeld anklicken und lostippen
+      const themaAt = await e.evaluate((fid) => {
+        const t = window.__tb.api.getSceneElements().find((x) => x.frameId === fid && x.type === "text" && x.text === "Thema eintragen");
+        return [t.x + 20, t.y + t.height / 2];
+      }, plsId);
+      const tp = await sceneToClient(e, themaAt[0], themaAt[1]);
+      await e.mouse.click(tp.x, tp.y);
+      await sleep(200);
+      await e.keyboard.type("Ausschuss Linie 3");
+      await sleep(300);
+      await e.keyboard.press("Escape");
+      await sleep(300);
+      check((await leanInfo(plsId)).texts.includes("Ausschuss Linie 3"), "Problemlösungsstory: Thema anklicken und lostippen");
+      // Rahmen löschen und zurückholen
+      const zoomNow = await e.evaluate(() => window.__tb.api.getAppState().zoom.value);
+      const nameAt = await sceneToClient(e, leanMoved.fx + 40, leanMoved.fy - 16 / zoomNow);
+      await e.mouse.click(nameAt.x, nameAt.y);
+      await sleep(200);
+      await e.keyboard.press("Delete");
+      await sleep(400);
+      const gone = await e.evaluate((fid) => window.__tb.api.getSceneElements().filter((x) => x.id === fid || (x.customData && x.customData.tb === "lean" && x.customData.kind === "pls-n5w")).length, plsId);
+      await e.keyboard.press("Control+z");
+      await sleep(500);
+      const back = await leanInfo(plsId);
+      check(gone === 0 && back.locked === pls.locked && back.rel === leanMoved.rel, "Vorlage löschen entfernt alle Teile, Rückgängig holt sie vollständig zurück", JSON.stringify({ gone, locked: back.locked }));
+
+      const ishId = await insertLeanVia("Problemlösungsstory mit Ishikawa");
+      const ish = await leanInfo(ishId);
+      check(
+        ish.bones === 7 && ["Mensch", "Maschine", "Methode", "Material", "Mitwelt", "Messung"].every((m) => ish.texts.includes(m)) && ish.texts.includes("Problem /\nWirkung"),
+        "Problemlösungsstory mit Ishikawa: Gräte mit 6 M und Problemkopf",
+        JSON.stringify({ bones: ish.bones, texts: ish.texts.length }),
+      );
+      const kataId = await insertLeanVia("Kata-Storyboard");
+      const kt = await leanInfo(kataId);
+      check(
+        kt.name === "Kata-Storyboard" && kt.cells === 25 && ["Herausforderung", "Zielzustand", "Ist-Zustand", "Hindernisse", "Experimente (PDCA)"].every((t) => kt.texts.includes(t)) && kt.texts.some((t) => t.startsWith("Coaching-Fragen")),
+        "Kata-Storyboard: Herausforderung, Ziel, Ist, Hindernisse, Coaching-Fragen, Experimente-Tabelle",
+        JSON.stringify({ cells: kt.cells, texts: kt.texts.length }),
+      );
+      }
+
       check(e.errors.length === 0, "Keine Browser-Fehler beim Formen-und-Text-Board", e.errors.slice(0, 3).join(" | "));
       await e.close();
     }

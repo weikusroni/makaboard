@@ -283,6 +283,19 @@ function naturalWidth(text: string): number {
   return Math.max(...text.split("\n").map((line) => measureCtx!.measureText(line).width), 0);
 }
 
+/** Tabellen-Elemente bauen (ohne Einfügen), z. B. für Vorlagen. Erste Zeile = Kopfzeile. */
+export function buildTable(data: string[][], x0: number, y0: number, widths: number[]): El[] {
+  const tableId = randomId();
+  const els: El[] = [];
+  let x = x0;
+  for (let c = 0; c < widths.length; c++) {
+    for (let r = 0; r < data.length; r++) els.push(...newCell(null, tableId, r, c, x, y0 + r * MIN_H, widths[c]!, data[r]![c] ?? ""));
+    x += widths[c]!;
+  }
+  const map = new Map(layoutTable(els, tableId).map((el) => [el.id, el]));
+  return els.map((el) => map.get(el.id) ?? el);
+}
+
 /** Tabelle einfügen – leer (3 × 4, Kopfzeile + 3 Zeilen) oder mit Inhalt (z. B. aus Excel kopiert). */
 export async function insertTable(api: ExcalidrawImperativeAPI, data?: string[][], at?: Point): Promise<string> {
   await boardFontsReady();

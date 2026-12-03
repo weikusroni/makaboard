@@ -267,3 +267,11 @@ export const IconFlowchart = (p: P) => (
     <path d="M7 9v4a2 2 0 0 0 2 2h4" />
   </Icon>
 );
+
+export const IconLean = (p: P) => (
+  <Icon {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M12 4v16M3 12h18" />
+    <path d="M6 8h3M15 8h3M6 16h3" />
+  </Icon>
+);

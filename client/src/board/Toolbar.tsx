@@ -21,18 +21,20 @@ import {
   IconTable,
   IconText,
   IconValueStream,
+  IconLean,
 } from "../components/icons";
 import { FLOW_ORDER, FLOW_SHAPES, flowPreview, type FlowKind } from "../tools/flow";
 import { applyPen, loadPen, PEN_ORDER, PENS, restoreShapeDefaults, savePen, SIZE_LABELS, type PenSettings } from "../tools/pen";
 import { lastPostitColor, POSTIT_COLORS } from "../tools/postit";
 import { previewSvg } from "../tools/preview";
 import { VSM_GROUPS, vsmPreview, type VsmKind } from "../tools/vsm";
+import { LEAN_ITEMS, type LeanKind } from "../tools/lean";
 export const POSTIT_DRAG_TYPE = "application/x-makaboard-postit";
 export const FLOW_DRAG_TYPE = "application/x-makaboard-shape";
 export const VSM_DRAG_TYPE = "application/x-makaboard-vsm";
 
 type Tool = "selection" | "hand" | "text" | "rectangle" | "ellipse" | "diamond" | "arrow" | "line" | "freedraw" | "frame" | "eraser";
-type Flyout = "postit" | "shapes" | "pen" | "vsm" | null;
+type Flyout = "postit" | "shapes" | "pen" | "vsm" | "lean" | null;
 
 const PEN_ICON = { pen: IconPen, pencil: IconPencilTip, marker: IconHighlighter } as const;
 
@@ -66,6 +68,7 @@ interface ToolbarProps {
   onLink: () => void;
   onTable: () => void;
   onVsm: (kind: VsmKind | "template") => void;
+  onLean: (kind: LeanKind) => void;
 }
 
 function ToolButton({ label, keyHint, active, onClick, children, expanded }: { label: string; keyHint?: string; active?: boolean; onClick: () => void; children: ReactNode; expanded?: boolean }) {
@@ -85,7 +88,7 @@ function ToolButton({ label, keyHint, active, onClick, children, expanded }: { l
 }
 
 /** Eine Werkzeugleiste links wie in Miro: Zeichenwerkzeuge und alles zum Einfügen an einem Ort. */
-export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onTable, onVsm }: ToolbarProps) {
+export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onTable, onVsm, onLean }: ToolbarProps) {
   const [tool, setTool] = useState<string>(api.getAppState().activeTool.type);
   const [flyout, setFlyout] = useState<Flyout>(null);
   const [color, setColor] = useState(lastPostitColor);
@@ -357,6 +360,28 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
                   </button>
                 ))}
               </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="tool-slot">
+        <ToolButton label="Lean-Werkzeuge" expanded={flyout === "lean"} onClick={() => setFlyout(flyout === "lean" ? null : "lean")}>
+          <IconLean size={22} />
+        </ToolButton>
+        {flyout === "lean" && (
+          <div className="tool-flyout lean-palette" role="menu" aria-label="Lean-Werkzeuge">
+            <div className="vsm-group-title">Vorlagen</div>
+            {LEAN_ITEMS.filter((i) => i.hint !== "einzeln").map((item) => (
+              <button key={item.kind} type="button" role="menuitem" className="lean-item" onClick={run(() => onLean(item.kind))}>
+                <span className="lean-label">{item.label}</span>
+                <span className="lean-hint">{item.hint}</span>
+              </button>
+            ))}
+            <div className="vsm-group-title">Einzeln</div>
+            {LEAN_ITEMS.filter((i) => i.hint === "einzeln").map((item) => (
+              <button key={item.kind} type="button" role="menuitem" className="lean-item" onClick={run(() => onLean(item.kind))}>
+                <span className="lean-label">{item.label}</span>
+              </button>
             ))}
           </div>
         )}

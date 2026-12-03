@@ -59,11 +59,12 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 
 ## Stufe 4 – Richtung Lean-Board (Planung zuerst)
 
-**9. Vorlage „Problemlösungsstory“** – Rahmen mit 4 Quadranten (Problem, Ursache mit 5×Warum, Maßnahmen als Tabelle, Wirksamkeit).
-> Prompt: „Plane eine Vorlage ‚Problemlösungsstory‘ für MakaBoard: ein Frame mit vier Quadranten, im Maßnahmen-Quadranten eine Tabelle (insertTable aus client/src/tools/table.ts) mit den Spalten Was, Wer, Bis wann, Status. Noch nichts ändern – zeig mir die Dateien und Schritte.“
+**9. Zusätzliches Feld in der Problemlösungsstory**
+> Prompt: „In client/src/tools/lean.ts baut die Funktion pls() die Problemlösungsstory. Füge im Feld ‚1 Problem beschreiben‘ einen gestrichelten Bereich ‚Kennzahl‘ hinzu (wie ‚Ist-Zustand‘). Erst erklären, welche Zahlen du änderst.“
+> Prüfen: Vorlage einfügen, am Rahmen verschieben – das neue Feld wandert mit.
 
-**10. Warum-Baum** – die Mindmap-Logik (`client/src/tools/mindmap.ts`) als waagerechter Baum mit „Warum?“-Stufen.
-> Prompt: „Wie könnte ich aus der Mindmap-Funktion einen 5-Why-Baum machen, der nur nach rechts wächst und jede Ebene mit ‚Warum?‘ beschriftet? Erst erklären.“
+**10. SIPOC-Vorlage** – fünf Spalten Lieferant, Input, Prozess, Output, Kunde.
+> Prompt: „Plane eine SIPOC-Vorlage mit dem Builder aus client/src/tools/lean.ts (section, field, header) und einem neuen Eintrag in LEAN_ITEMS. Noch nichts ändern – zeig mir die Schritte und welche Prüfung in tests/e2e.cjs dazukommt.“
 
 Das Repository enthält den Skill **apple-design** (`.claude/skills/`). Copilot nutzt ihn automatisch, wenn es um Animationen, Gesten oder Bedienung geht – du kannst ihn auch direkt ansprechen: „Nutze den Skill apple-design und prüfe die Reaktions-Popups.“
 
