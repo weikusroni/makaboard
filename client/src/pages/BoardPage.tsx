@@ -30,7 +30,7 @@ import { addMindmapNode, insertMindmap, parseOutline } from "../tools/mindmap";
 import { boardFontsReady } from "../tools/fonts";
 import { insertFlowShape } from "../tools/flow";
 import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/postit";
-import { insertTable, isTableCell, parseTsv, tableIdOf } from "../tools/table";
+import { insertTable, isTableCell, parseTsv, tableIdOf, tableLines, tableSelection } from "../tools/table";
 import { insertVsmSymbol, insertVsmTemplate } from "../tools/vsm";
 import { insertLean } from "../tools/lean";
 import { connectElements } from "../tools/connectors";
@@ -206,6 +206,8 @@ export default function BoardPage() {
           insertTable: (rows?: string[][], x?: number, y?: number) => insertTable(excalidraw, rows, x !== undefined && y !== undefined ? { x, y } : undefined),
           convertToExcalidrawElements,
           connect: (from: string, to: string, opts?: Parameters<typeof connectElements>[3]) => connectElements(excalidraw, from, to, opts),
+          tableSelection: () => tableSelection(excalidraw),
+          tableLines: (id: string) => tableLines(excalidraw.getSceneElements(), id),
         };
       }
     } catch {

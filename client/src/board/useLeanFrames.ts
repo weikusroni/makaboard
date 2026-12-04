@@ -16,7 +16,8 @@ export function useLeanFrames(api: ExcalidrawImperativeAPI | null, editable: boo
       const state = api.getAppState();
       // nur wer den Rahmen gerade aufzieht, passt den Inhalt an – alle anderen bekommen das Ergebnis
       const resizing = new Set(state.isResizing ? Object.keys(state.selectedElementIds) : []);
-      const { elements: fixes, scaled } = leanSync(all, mem, resizing);
+      const busy = Boolean(state.selectedElementsAreBeingDragged || state.isResizing || state.isRotating || state.newElement || state.editingTextElement);
+      const { elements: fixes, scaled } = leanSync(all, mem, resizing, { busy });
       if (!fixes.length) return;
       const map = new Map(fixes.map((el) => [el.id, el]));
       applying = true;

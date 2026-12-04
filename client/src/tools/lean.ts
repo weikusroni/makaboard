@@ -5,7 +5,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { buildConnector, linkEnds } from "./connectors";
 import { boardFontsReady } from "./fonts";
 import { randomId, viewportCenter } from "./scene";
-import { buildTable } from "./table";
+import { buildTable, layoutTable } from "./table";
 
 /**
  * Lean-Werkzeugkasten: Vorlagen aus einem Raster von Feldern in einem Rahmen.
@@ -102,15 +102,30 @@ class Builder {
   /** Geschlossene Fläche aus Punkten (gesperrt), z. B. Chevrons. */
   poly(x: number, y: number, pts: [number, number][], opts: { bg?: string; stroke?: string } = {}) {
     const all = [...pts, pts[0]!];
+    const xs = all.map(([px]) => px);
+    const ys = all.map(([, py]) => py);
     return this.add(
-      { type: "line", x: x + pts[0]![0], y: y + pts[0]![1], points: all.map(([px, py]) => [px - pts[0]![0], py - pts[0]![1]]), strokeColor: opts.stroke ?? INK, backgroundColor: opts.bg ?? "transparent", fillStyle: "solid", strokeWidth: 1, roundness: null },
+      {
+        type: "line",
+        x: x + pts[0]![0],
+        y: y + pts[0]![1],
+        // Maße aus den Punkten – sonst stimmen Auswahlrahmen, Export und Rahmen-Zugehörigkeit nicht
+        width: Math.max(...xs) - Math.min(...xs),
+        height: Math.max(...ys) - Math.min(...ys),
+        points: all.map(([px, py]) => [px - pts[0]![0], py - pts[0]![1]]),
+        strokeColor: opts.stroke ?? INK,
+        backgroundColor: opts.bg ?? "transparent",
+        fillStyle: "solid",
+        strokeWidth: 1,
+        roundness: null,
+      },
       true,
     );
   }
 
   /** Waagerechte Linie (gesperrt), z. B. Schreiblinie oder Abschnittsstrich. */
   hline(x: number, y: number, w: number, opts: { color?: string; width?: number } = {}) {
-    return this.add({ type: "line", x, y, points: [[0, 0], [w, 0]], strokeColor: opts.color ?? "#d6d3c9", strokeWidth: opts.width ?? 1, roundness: null }, true);
+    return this.add({ type: "line", x, y, width: w, height: 0, points: [[0, 0], [w, 0]], strokeColor: opts.color ?? "#d6d3c9", strokeWidth: opts.width ?? 1, roundness: null }, true);
   }
 
   /** Text; gesperrt = Überschrift/Hilfe, sonst zum Ausfüllen. */
@@ -165,7 +180,7 @@ class Builder {
   }
 
   line(x: number, y: number, dx: number, dy: number, width = 2) {
-    return this.add({ type: "line", x, y, points: [[0, 0], [dx, dy]], strokeColor: INK, strokeWidth: width, roundness: null }, true);
+    return this.add({ type: "line", x, y, width: Math.abs(dx), height: Math.abs(dy), points: [[0, 0], [dx, dy]], strokeColor: INK, strokeWidth: width, roundness: null }, true);
   }
 
   /** Gesperrter Pfeil entlang von Punkten (relativ zu x/y). */
@@ -572,9 +587,11 @@ function dmaic(): Layout {
       phases.forEach((p, i) => {
         const px = x + 20 + i * cw;
         const first = i === 0;
+        // die Spitze greift in die Kerbe des nächsten Pfeils; beim letzten endet sie im Rahmen
+        const end = i === phases.length - 1 ? cw - 8 - notch : cw - 4;
         const pts: [number, number][] = first
-          ? [[0, 0], [cw - 4, 0], [cw - 4 + notch, CHEV / 2], [cw - 4, CHEV], [0, CHEV]]
-          : [[0, 0], [cw - 4, 0], [cw - 4 + notch, CHEV / 2], [cw - 4, CHEV], [0, CHEV], [notch, CHEV / 2]];
+          ? [[0, 0], [end, 0], [end + notch, CHEV / 2], [end, CHEV], [0, CHEV]]
+          : [[0, 0], [end, 0], [end + notch, CHEV / 2], [end, CHEV], [0, CHEV], [notch, CHEV / 2]];
         b.poly(px, cy, pts, { bg: p.bg, stroke: p.ink });
         b.label(px + (first ? 16 : notch + 8), cy + 14, cw - notch - 40, 44, `${p.key} · ${p.name}`, { size: 26, bold: true, color: p.ink });
         b.label(px + (first ? 16 : notch + 8), cy + 58, cw - notch - 40, 34, p.sub, { size: 16, color: INK });
@@ -662,7 +679,30 @@ export function buildLean(kind: LeanKind, x: number, y: number, existing: readon
     const wrapW = (el.customData as { wrapW?: number } | undefined)?.wrapW;
     return el.type === "text" && wrapW ? ({ ...el, width: wrapW, autoResize: false } as El) : el;
   });
-  let elements: El[] = [...sized.map((el) => tag(el, lockedIds.has(el.id))), ...extra.map((el) => ({ ...el, frameId, customData: { ...(el.customData as Record<string, unknown>), ...(frameId ? { tpl: frameId } : {}) } }) as El)];
+  // Vorlagen-Tabellen füllen immer ihr Feld: Lage als Anteil der Rahmengröße merken (slot)
+  const cells = extra.filter((el) => el.type === "rectangle");
+  const slot =
+    frameId && cells.length
+      ? (() => {
+          const x0 = Math.min(...cells.map((c) => c.x));
+          const y0 = Math.min(...cells.map((c) => c.y));
+          const x1 = Math.max(...cells.map((c) => c.x + c.width));
+          const y1 = Math.max(...cells.map((c) => c.y + c.height));
+          const f4 = (v: number) => Math.round(v * 10000) / 10000;
+          return [f4((x0 - x) / layout.width), f4((y0 - y) / layout.height), f4((x1 - x0) / layout.width), f4((y1 - y0) / layout.height)];
+        })()
+      : null;
+  let elements: El[] = [
+    ...sized.map((el) => tag(el, lockedIds.has(el.id))),
+    ...extra.map(
+      (el) =>
+        ({
+          ...el,
+          frameId,
+          customData: { ...(el.customData as Record<string, unknown>), ...(frameId ? { tpl: frameId } : {}), ...(slot && el.type === "rectangle" ? { slot } : {}) },
+        }) as El,
+    ),
+  ];
 
   // Verbinder im N5W-Baum
   const byId = new Map<string, El>([...existing, ...elements].map((el) => [el.id, el]));
@@ -716,8 +756,9 @@ export interface LeanMemory {
 export const newLeanMemory = (): LeanMemory => ({ frames: new Map(), parts: new Map() });
 
 type Box = [number, number, number, number];
-type Data = { tb?: string; tpl?: string; off?: [number, number]; size?: [number, number]; removed?: string[] };
+type Data = { tb?: string; tpl?: string; off?: [number, number]; size?: [number, number]; removed?: string[]; slot?: [number, number, number, number] };
 const dataOf = (el: El) => (el.customData ?? {}) as Data;
+const isTableCellEl = (el: El) => (el.customData as { tb?: string } | undefined)?.tb === "table";
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
@@ -758,6 +799,23 @@ function scaleContent(frame: El, from: Box, all: readonly El[], patch: (el: El, 
       }
       continue;
     }
+    if (dataOf(el).tpl === frame.id && !el.groupIds.length && (el.type === "rectangle" || el.type === "ellipse" || el.type === "diamond") && !isTableCellEl(el)) {
+      // Kästchen der Vorlage (z. B. „weil …“ im 5×Warum): wachsen mit wie die Felder, Text bleibt mittig
+      const x = mapX(el.x);
+      const y = mapY(el.y);
+      const w = el.width * sx;
+      const h = el.height * sy;
+      patch(el, { x, y, width: w, height: h });
+      const label = el.boundElements?.find((b) => b.type === "text");
+      const t = label ? byId.get(label.id) : undefined;
+      if (t) patch(t, { x: x + (w - t.width) / 2, y: y + (h - t.height) / 2 });
+      continue;
+    }
+    if (dataOf(el).tpl === frame.id && el.type === "text" && !el.containerId && (el as { autoResize?: boolean }).autoResize === false) {
+      // Eintragsfelder mit fester Breite (z. B. „Thema eintragen“): Breite folgt dem Feld, sonst ragen sie hinaus
+      patch(el, { x: mapX(el.x), y: mapY(el.y), width: Math.max(40, el.width * sx) });
+      continue;
+    }
     const key = el.groupIds.length ? el.groupIds[el.groupIds.length - 1]! : el.id;
     units.set(key, [...(units.get(key) ?? []), el]);
   }
@@ -795,13 +853,22 @@ function scaleContent(frame: El, from: Box, all: readonly El[], patch: (el: El, 
  *   übriger Inhalt wandert anteilig mit. Sonst wird nur die gespeicherte Rahmenlage nachgeführt.
  * Ergebnis `scaled`: true, wenn Inhalt skaliert wurde (gehört dann in denselben Rückgängig-Schritt).
  */
-export function leanSync(all: readonly El[], mem: LeanMemory, resizing: ReadonlySet<string> = new Set()): { elements: El[]; scaled: boolean } {
+export function leanSync(
+  all: readonly El[],
+  mem: LeanMemory,
+  resizing: ReadonlySet<string> = new Set(),
+  opts: { busy?: boolean } = {},
+): { elements: El[]; scaled: boolean } {
   const frames = new Map<string, El>();
   for (const el of all) if (el.type === "frame" && dataOf(el).tb === "lean") frames.set(el.id, el);
   if (!frames.size) return { elements: [], scaled: false };
   const patches = new Map<string, Record<string, unknown>>();
   const patch = (el: El, p: Record<string, unknown>) => patches.set(el.id, { ...(patches.get(el.id) ?? {}), ...p });
   let scaled = false;
+
+  // Was ganz im Rahmen liegt, gehört dazu – auch wenn es per Knopf, Einfügen oder Tippen entstand
+  // (Excalidraw ordnet nur beim Ziehen zu). Sonst bleibt es beim Verschieben/Vergrößern stehen.
+  if (!opts.busy) adoptIntoFrames(all, frames, patch);
 
   const removed = new Map<string, Set<string>>();
   const rebase = new Set<string>(); // Rahmen, deren Versätze neu festgehalten werden
@@ -871,8 +938,108 @@ export function leanSync(all: readonly El[], mem: LeanMemory, resizing: Readonly
   }
   for (const f of frames.values()) mem.frames.set(f.id, f.isDeleted);
 
+  // Vorlagen-Tabellen füllen ihr Feld (nach Größenänderung, neuen oder gelöschten Zeilen/Spalten)
+  if (!opts.busy || resizing.size) {
+    const view = all.map(current);
+    for (const f of frames.values()) if (!current(f).isDeleted) fitTables(current(f), view, patch);
+  }
+
   const byId = new Map(all.map((el) => [el.id, el]));
   return { elements: [...patches].map(([id, p]) => newElementWith(byId.get(id)!, p as never)), scaled };
+}
+
+/** Elemente ohne Rahmen, die vollständig in einem Lean-Rahmen liegen, diesem zuordnen (Gruppen nur ganz). */
+function adoptIntoFrames(all: readonly El[], frames: Map<string, El>, patch: (el: El, p: Record<string, unknown>) => void) {
+  const order = new Map(all.map((el, i) => [el.id, i]));
+  const live = [...frames.values()].filter((f) => !f.isDeleted).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  if (!live.length) return;
+  const byId = new Map(all.map((el) => [el.id, el]));
+  const units = new Map<string, El[]>();
+  for (const el of all) {
+    if (el.isDeleted || el.type === "frame" || el.type === "magicframe") continue;
+    if (el.type === "text" && el.containerId) continue; // folgt dem Container
+    const key = el.groupIds.length ? `g:${el.groupIds[el.groupIds.length - 1]}` : el.id;
+    units.set(key, [...(units.get(key) ?? []), el]);
+  }
+  for (const members of units.values()) {
+    if (!members.every((m) => m.frameId == null)) continue;
+    const parts = [...members];
+    for (const m of members) {
+      const label = m.boundElements?.find((b) => b.type === "text");
+      const t = label ? byId.get(label.id) : undefined;
+      if (t && !t.isDeleted) parts.push(t);
+    }
+    const x0 = Math.min(...parts.map((m) => m.x));
+    const y0 = Math.min(...parts.map((m) => m.y));
+    const x1 = Math.max(...parts.map((m) => m.x + m.width));
+    const y1 = Math.max(...parts.map((m) => m.y + m.height));
+    // bei übereinanderliegenden Rahmen: der oberste (zuletzt gezeichnete), den man auch sieht
+    const home = live.filter((f) => x0 >= f.x && y0 >= f.y && x1 <= f.x + f.width && y1 <= f.y + f.height).pop();
+    if (!home) continue;
+    for (const m of parts) patch(m, { frameId: home.id });
+  }
+}
+
+/** Tabellen einer Vorlage auf ihr Feld (slot = Anteil an der Rahmengröße) einpassen. */
+function fitTables(frame: El, view: readonly El[], patch: (el: El, p: Record<string, unknown>) => void) {
+  const tables = new Map<string, El[]>();
+  for (const el of view) {
+    if (el.isDeleted || el.type !== "rectangle" || !isTableCellEl(el)) continue;
+    const d = dataOf(el);
+    if (d.tpl !== frame.id || !Array.isArray(d.slot) || !el.groupIds.length) continue;
+    const id = el.groupIds[0]!;
+    tables.set(id, [...(tables.get(id) ?? []), el]);
+  }
+  for (const [tableId, cells] of tables) {
+    const slot = dataOf(cells[0]!).slot!;
+    const tx = frame.x + slot[0] * frame.width;
+    const ty = frame.y + slot[1] * frame.height;
+    const tw = slot[2] * frame.width;
+    const th = slot[3] * frame.height;
+    const pos = (c: El) => c.customData as { r: number; c: number; minH?: number };
+    const rows = Math.max(...cells.map((c) => pos(c).r)) + 1;
+    const cols = Math.max(...cells.map((c) => pos(c).c)) + 1;
+    const widthOf = (col: number) => {
+      const inCol = cells.filter((c) => pos(c).c === col);
+      return inCol.length ? Math.max(...inCol.map((c) => c.width)) : 0;
+    };
+    const cur = Array.from({ length: cols }, (_, c) => widthOf(c));
+    const sum = cur.reduce((a, b) => a + b, 0) || 1;
+    const widths = cur.map((w) => Math.max(48, Math.round((w / sum) * tw)));
+    widths[cols - 1] = Math.max(48, Math.round(tw) - widths.slice(0, -1).reduce((a, b) => a + b, 0));
+    const header = cells.filter((c) => pos(c).r === 0);
+    const headH = header.length ? Math.max(...header.map((c) => c.height)) : 40;
+    const minH = rows > 1 ? Math.max(40, Math.floor((th - headH) / (rows - 1))) : 40;
+    const colX: number[] = [];
+    let acc = tx;
+    for (let c = 0; c < cols; c++) {
+      colX[c] = acc;
+      acc += widths[c]!;
+    }
+    const firstRowY = Math.min(...cells.map((c) => c.y));
+    const off = (a: number, b: number) => Math.abs(a - b) > 0.5;
+    const moved = new Map<string, El>();
+    for (const cell of cells) {
+      const p = pos(cell);
+      const wantX = colX[p.c]!;
+      const wantW = widths[p.c]!;
+      const dy = ty - firstRowY;
+      if (off(cell.x, wantX) || off(cell.width, wantW) || off(dy, 0) || p.minH !== minH) {
+        moved.set(cell.id, { ...cell, x: wantX, width: wantW, y: cell.y + dy, customData: { ...cell.customData, minH } } as El);
+      }
+    }
+    if (!moved.size) continue;
+    const merged = view.map((el) => moved.get(el.id) ?? el);
+    const laid = new Map(layoutTable(merged, tableId).map((el) => [el.id, el]));
+    const known = new Map(view.map((v) => [v.id, v]));
+    for (const id of new Set([...moved.keys(), ...laid.keys()])) {
+      if (!known.has(id)) continue; // neu ergänzte Zellen legt die Tabelle beim nächsten Bearbeiten an
+      const el = laid.get(id) ?? moved.get(id)!;
+      const { x, y, width, height, customData } = el;
+      const extra = el.type === "text" ? { text: (el as { text: string }).text, originalText: (el as { originalText: string }).originalText } : {};
+      patch(known.get(id)!, { x, y, width, height, customData, ...extra });
+    }
+  }
 }
 
 /* ---------- Vorschaubilder für das Menü ---------- */

@@ -38,6 +38,8 @@ export const connOf = (el: El | undefined | null): Conn | null => {
 export function isAnchorable(el: El | undefined | null): el is El {
   if (!el || el.isDeleted) return false;
   if (isTableCell(el)) return false;
+  // gesperrte Flächen (z. B. Felder einer Lean-Vorlage) sind Untergrund, kein Ziel für Pfeile
+  if (el.locked) return false;
   if (el.type === "text") return !el.containerId;
   return el.type === "rectangle" || el.type === "ellipse" || el.type === "diamond" || el.type === "image" || el.type === "embeddable";
 }

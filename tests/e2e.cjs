@@ -1218,6 +1218,23 @@ async function socketFor(context) {
             outside: all.filter((x) => x.customData && x.customData.tpl === fid && x.frameId !== fid).length,
           };
         }, plsBig);
+      // Post-it per Knopf mitten in den 5×Warum-Bereich: gehört danach zum Rahmen und wandert beim Vergrößern mit
+      const noteId = await e.evaluate(async (fid) => {
+        const f = window.__tb.api.getSceneElements().find((x) => x.id === fid);
+        await window.__tb.insertPostit("#fff3a0", f.x + f.width * 0.75, f.y + f.height * 0.35, "Notiz");
+        const p = window.__tb.api.getSceneElements().filter((x) => x.customData && x.customData.tb === "postit").pop();
+        window.__tb.api.updateScene({ appState: { selectedElementIds: { [fid]: true }, selectedGroupIds: {}, editingGroupId: null } });
+        return p.id;
+      }, plsBig);
+      await sleep(400);
+      const noteAt = () =>
+        e.evaluate(([fid, id]) => {
+          const all = window.__tb.api.getSceneElements();
+          const f = all.find((x) => x.id === fid);
+          const n = all.find((x) => x.id === id);
+          return { inFrame: n.frameId === fid, rel: [(n.x + n.width / 2 - f.x) / f.width, (n.y + n.height / 2 - f.y) / f.height].map((v) => Math.round(v * 100)), w: Math.round(n.width) };
+        }, [plsBig, noteId]);
+      const n0 = await noteAt();
       const g0 = await geo();
       const z0 = await e.evaluate(() => window.__tb.api.getAppState().zoom.value);
       const corner = await sceneToClient(e, g0.f[0] + g0.f[2], g0.f[1] + g0.f[3]);
@@ -1229,14 +1246,50 @@ async function socketFor(context) {
       const g1 = await geo();
       const grow = g1.f[2] / g0.f[2];
       check(
-        grow > 1.2 && Math.abs(g1.secW / g0.secW - grow) < 0.05 && g1.boxW === g0.boxW && g1.cellW === g0.cellW && Math.abs(g1.boxRel[0] - g0.boxRel[0]) <= 1 && g1.outside === 0,
-        "Vorlagen-Rahmen größer ziehen: Felder wachsen mit, Kästchen/Tabelle wandern anteilig mit",
+        grow > 1.2 && Math.abs(g1.secW / g0.secW - grow) < 0.05 && Math.abs(g1.boxW / g0.boxW - grow) < 0.05 && Math.abs(g1.cellW / g0.cellW - grow) < 0.08 && Math.abs(g1.boxRel[0] - g0.boxRel[0]) <= 1 && g1.outside === 0,
+        "Vorlagen-Rahmen größer ziehen: Felder, Kästchen und Tabellenspalten wachsen mit, nichts ragt heraus",
         JSON.stringify({ z0, g0, g1 }),
       );
+      const n1 = await noteAt();
+      check(n0.inFrame && n1.inFrame && Math.abs(n1.rel[0] - n0.rel[0]) <= 1 && Math.abs(n1.rel[1] - n0.rel[1]) <= 1 && n1.w === n0.w, "Post-it im Vorlagen-Rahmen gehört dazu und wandert beim Vergrößern anteilig mit", JSON.stringify({ n0, n1 }));
+      // nichts ragt heraus, Texte bleiben in ihren Kästchen, Tabelle füllt ihr Feld
+      const tidy = await e.evaluate((fid) => {
+        const all = window.__tb.api.getSceneElements();
+        const byId = new Map(all.map((x) => [x.id, x]));
+        const f = byId.get(fid);
+        const bounds = (x) => {
+          if (x.points) {
+            const xs = x.points.map((p) => x.x + p[0]);
+            const ys = x.points.map((p) => x.y + p[1]);
+            return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+          }
+          return [x.x, x.y, x.x + x.width, x.y + x.height];
+        };
+        const bad = [];
+        for (const x of all.filter((y) => y.frameId === fid)) {
+          const [a, b, c, d] = bounds(x);
+          if (a < f.x - 2 || b < f.y - 2 || c > f.x + f.width + 2 || d > f.y + f.height + 2) bad.push(`raus: ${x.type} ${x.text || ""}`);
+          if (x.type === "text" && x.containerId) {
+            const k = byId.get(x.containerId);
+            if (x.x < k.x - 1 || x.x + x.width > k.x + k.width + 1 || x.y < k.y - 1 || x.y + x.height > k.y + k.height + 1) bad.push(`Text: ${x.text}`);
+          }
+        }
+        const cells = all.filter((x) => x.frameId === fid && x.customData && x.customData.tb === "table" && x.type === "rectangle");
+        const slot = cells[0].customData.slot;
+        const right = Math.max(...cells.map((c) => c.x + c.width));
+        const want = f.x + (slot[0] + slot[2]) * f.width;
+        return { bad: bad.slice(0, 5), tableGap: Math.round(want - right) };
+      }, plsBig);
+      check(tidy.bad.length === 0 && Math.abs(tidy.tableGap) <= 2, "Nach dem Vergrößern: nichts ragt heraus, Texte in ihren Kästchen, Tabelle füllt ihr Feld", JSON.stringify(tidy));
+      const barPos = await e.evaluate((fid) => {
+        const b = document.querySelector(".selection-bar");
+        return b ? { top: Math.round(b.getBoundingClientRect().top), below: b.classList.contains("below") } : null;
+      }, plsBig);
+      check(!!barPos && !barPos.below, "Kontextleiste eines großen Rahmens bleibt oben", JSON.stringify(barPos));
       await e.keyboard.press("Control+z");
       await sleep(500);
       const g2 = await geo();
-      check(g2.f.join() === g0.f.join() && g2.secW === g0.secW, "Rückgängig nach Größenänderung stellt die Vorlage wieder her", JSON.stringify(g2));
+      check(g2.f.join() === g0.f.join() && g2.secW === g0.secW && g2.boxW === g0.boxW && g2.cellW === g0.cellW, "Rückgängig nach Größenänderung stellt die Vorlage wieder her", JSON.stringify(g2));
       }
 
       // Pfeil ins Leere ziehen: Formauswahl statt stur derselben Form

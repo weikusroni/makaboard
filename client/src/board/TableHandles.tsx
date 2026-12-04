@@ -26,6 +26,13 @@ export function TableHandles({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const sy = (y: number) => (y + s.scrollY) * z;
   if ((lines.right - lines.left) * z < 120) return null; // zu klein zum sinnvollen Treffen
 
+  // Griffe nie überlappen lassen: Größe nach dem engsten Abstand zwischen zwei Grenzen
+  const gap = (vals: number[]) => Math.min(...vals.slice(1).map((v, i) => (v - vals[i]!) * z));
+  // (über der Kopfzeile gibt es keinen Griff – deren Höhe zählt nicht)
+  const rowGap = lines.rowY.length > 2 ? gap(lines.rowY.slice(1)) : 28;
+  const rowSize = Math.max(12, Math.min(28, rowGap - 4));
+  const colSize = Math.max(12, Math.min(28, gap(lines.colX) - 4));
+  if (rowGap < 14) return null; // zu eng: erst heranzoomen
   const left = sx(lines.left);
   const top = sy(lines.top);
   const width = (lines.right - lines.left) * z;
@@ -53,7 +60,7 @@ export function TableHandles({ api }: { api: ExcalidrawImperativeAPI | null }) {
             key={`r${i}`}
             type="button"
             className="table-plus"
-            style={{ left: left - 26, top: sy(y) }}
+            style={{ left: left - 26, top: sy(y), width: rowSize, height: rowSize, margin: -rowSize / 2 }}
             aria-label={i === lines.rowY.length - 1 ? "Zeile unten anhängen" : `Zeile einfügen zwischen Zeile ${i} und ${i + 1}`}
             title="Zeile einfügen"
             onPointerEnter={() => setHover({ kind: "row", at: i })}
@@ -69,7 +76,7 @@ export function TableHandles({ api }: { api: ExcalidrawImperativeAPI | null }) {
           key={`c${i}`}
           type="button"
           className="table-plus"
-          style={{ left: sx(x), top: top + height + 26 }}
+          style={{ left: sx(x), top: top + height + 26, width: colSize, height: colSize, margin: -colSize / 2 }}
           aria-label={i === 0 ? "Spalte links einfügen" : i === lines.colX.length - 1 ? "Spalte rechts anhängen" : `Spalte einfügen zwischen Spalte ${i} und ${i + 1}`}
           title="Spalte einfügen"
           onPointerEnter={() => setHover({ kind: "col", at: i })}

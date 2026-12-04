@@ -103,7 +103,9 @@ function computeBar(api: ExcalidrawImperativeAPI): Bar | null {
     x,
     top,
     bottom,
-    below: top < 150,
+    // Oben ist der gewohnte Platz. Nur kleine Auswahlen ganz oben bekommen die Leiste darunter;
+    // große (z. B. ein Vorlagen-Rahmen) behalten sie oben – am Fensterrand angeheftet.
+    below: top < 150 && bottom - top < 240 && bottom + 70 < s.height,
     ids: elements.map((el) => el.id),
     color: colors.size === 1 ? [...colors][0]! : null,
     elementId: elements[0]!.id,
@@ -375,7 +377,7 @@ export function SelectionBar({
       ref={barRef}
       className={`selection-bar${bar.below ? " below" : ""}`}
       // Abstand so groß, dass die Verbindungspunkte über/unter der Auswahl frei bleiben
-      style={{ left: bar.x, top: bar.below ? bar.bottom + GAP : bar.top - GAP }}
+      style={{ left: bar.x, top: bar.below ? bar.bottom + GAP : Math.max(bar.top, 150) - GAP }}
       role="toolbar"
       aria-label="Auswahl"
     >
