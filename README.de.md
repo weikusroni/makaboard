@@ -242,7 +242,9 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata, DMAIC, Größe ändern), Formauswahl am Pfeilende, Linien-Optionen, „Alles anzeigen“, Wertstrom-Größen, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-(132 Prüfungen). Bei jedem Push prüft GitHub Actions (`.github/workflows/ci.yml`) Typen, Build, Abhängigkeiten (`npm audit`) und den Endetest. Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
+(132 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 2 Sekunden) für Rechte,
+Upload-Kontingent, Verbinder-Geometrie, Tabellen-Layout und Lean-Vorlagen. Bei jedem Push prüft GitHub Actions
+(`.github/workflows/ci.yml`) Typen, Einzeltests, Abhängigkeiten (`npm audit`), Build und den Endetest. Welche Prüfung wohin gehört: `docs/TESTS.md`. Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 
 ## Lizenzen
 

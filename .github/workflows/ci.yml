@@ -43,14 +43,16 @@ jobs:
       PGPORT: "5433"
       CHROME_PATH: /usr/bin/google-chrome
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Typprüfung
         run: npm run typecheck
+      - name: Einzeltests (schnell, ohne Browser)
+        run: npm test
       - name: Bekannte Sicherheitslücken in Abhängigkeiten
         run: npm audit --audit-level=high
       - name: Build
@@ -71,7 +73,7 @@ jobs:
         run: tail -n 100 app.log oidc.log || true
       - name: Bildschirmfotos bei Fehler
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: e2e-screenshots
           path: /tmp/makaboard-shots

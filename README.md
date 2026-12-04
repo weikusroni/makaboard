@@ -61,7 +61,7 @@ npm run dev:client   # http://localhost:5173
 npm run build
 ```
 
-End-to-end tests: 132 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md. GitHub Actions (`.github/workflows/ci.yml`) runs type checks, build, `npm audit` and the end-to-end test on every push.
+End-to-end tests: 132 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md. GitHub Actions (`.github/workflows/ci.yml`) runs type checks, unit tests (`npm test`, Vitest), `npm audit`, build and the end-to-end test on every push. Test plan: `docs/TESTS.md` (German).
 
 Abuse protection: login attempts per IP, API requests per user and upload volume per user and hour are limited (`LOGIN_RATE_LIMIT_PER_MIN`, `API_RATE_LIMIT_PER_MIN`, `UPLOAD_MB_PER_HOUR`).
 The repository ships an agent skill in `.claude/skills/` (Emil Kowalski's `apple-design`, MIT) that Claude Code and GitHub Copilot pick up automatically.

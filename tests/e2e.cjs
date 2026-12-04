@@ -475,8 +475,13 @@ async function socketFor(context) {
     check(sql(`select count(*) from board_files where board_id = '${boardId}' and mime_type = 'image/png'`) === "1", "Bild in der Datenbank gespeichert");
 
     // 6) Speichern in der Datenbank und Neuladen
-    await sleep(3500);
-    const stored = Number(sql(`select count(*) from boards b, jsonb_array_elements(b.elements) e where b.id = '${boardId}' and coalesce((e->>'isDeleted')::boolean, false) = false`));
+    // Speichern läuft verzögert im Server: abfragen, bis es angekommen ist (statt fester Wartezeit)
+    const storedCount = () => Number(sql(`select count(*) from boards b, jsonb_array_elements(b.elements) e where b.id = '${boardId}' and coalesce((e->>'isDeleted')::boolean, false) = false`));
+    let stored = storedCount();
+    for (let i = 0; i < 40 && stored !== 57; i += 1) {
+      await sleep(250);
+      stored = storedCount();
+    }
     check(stored === 57, "Board in Postgres gespeichert", `${stored} Elemente`);
     await a.reload();
     await a.waitForSelector(".status-dot.connected", { timeout: 20000 });
@@ -656,8 +661,17 @@ async function socketFor(context) {
     const seen = await a.waitForFunction(() => [...document.querySelectorAll(".reaction-pill")].some((p) => /👍\s*1/.test(p.textContent)), null, { timeout: 6000 }).then(() => true).catch(() => false);
     check(seen, "Berta reagiert mit 👍, Markus sieht es live");
     await a.locator(".reaction-pill", { hasText: "👍" }).first().click();
-    const both = await d.waitForFunction(() => [...document.querySelectorAll(".reaction-pill")].some((p) => /👍\s*2/.test(p.textContent)), null, { timeout: 6000 }).then(() => true).catch(() => false);
-    const names = await a.locator(".reaction-pill", { hasText: "👍" }).first().getAttribute("title");
+    // Auf den Zustand warten statt auf eine feste Zeit: Zähler bei Berta, Namen im Tooltip bei Markus
+    await postitOnScreen(d);
+    const both = await d.waitForFunction(() => [...document.querySelectorAll(".reaction-pill")].some((p) => /👍\s*2/.test(p.textContent)), null, { timeout: 8000 }).then(() => true).catch(() => false);
+    const names = await a
+      .waitForFunction(() => {
+        const pill = [...document.querySelectorAll(".reaction-pill")].find((p) => p.textContent.includes("👍"));
+        const t = pill?.getAttribute("title") || "";
+        return /Berta Test/.test(t) && /du/.test(t) ? t : null;
+      }, null, { timeout: 8000 })
+      .then((h) => h.jsonValue())
+      .catch(() => a.locator(".reaction-pill", { hasText: "👍" }).first().getAttribute("title"));
     check(both && /Berta Test/.test(names || "") && /du/.test(names || ""), "Markus reagiert mit – Zähler 2, Namen im Tooltip", names || "");
     await a.screenshot({ path: `${SHOTS}/09-reaktionen.png` });
 

@@ -1,0 +1,5 @@
+{
+  "extends": "../../client/tsconfig.json",
+  "compilerOptions": { "noEmit": true, "types": ["node", "vite/client"] },
+  "include": ["./**/*.ts", "../../client/src", "../../server/src"]
+}

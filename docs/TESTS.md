@@ -1,0 +1,33 @@
+# Teststrategie
+
+Zwei Ebenen, beide laufen bei jedem Push automatisch (GitHub Actions, `.github/workflows/ci.yml`).
+
+| Ebene | Befehl | Dauer | Wofür |
+|---|---|---|---|
+| Einzeltests (`tests/unit/`, Vitest) | `npm test` | ~2 s | Reine Logik ohne Browser und Datenbank |
+| Endetest (`tests/e2e.cjs`, Playwright + Chrome) | `npm run test:e2e` | 2–10 min | Abläufe mit mehreren Nutzern, Live-Abgleich, Rechte, Speichern |
+
+## Was wohin gehört
+
+- **Einzeltest**, wenn sich etwas als Funktion mit Eingabe und Ergebnis prüfen lässt:
+  Rechte (`server/src/access.ts`), Kontingente (`limits.ts`), Geometrie der Verbinder,
+  Tabellen-Layout, Abgleich der Lean-Rahmen (verschieben, löschen, wiederherstellen, Größe).
+  Excalidraw läuft dafür in jsdom; `tests/unit/setup-dom.ts` ersetzt Schriften und Textmessung grob.
+- **Endetest**, wenn mehrere Nutzer, der Server, die Datenbank oder echte Bedienung beteiligt sind:
+  Anmeldung, Teilen, Live-Änderungen, Upload, Kontextleiste, Menüs, Missbrauchsschutz.
+- Neue Funktion: mindestens eine Prüfung auf der passenden Ebene. Fehler gefunden: zuerst eine Prüfung,
+  die ihn zeigt, dann die Korrektur.
+
+## Regeln gegen wacklige Tests
+
+- Auf einen **Zustand** warten (`waitForSelector`, `waitForFunction`, Datenbank abfragen bis Ergebnis),
+  nicht auf eine feste Zeit. Kurze `sleep()` nur für das Nachrendern von Excalidraw.
+- Ein Test, der ohne Codeänderung mal rot, mal grün ist, wird sofort auf Zustandswarten umgestellt.
+- Der Endetest prüft am Ende die Anmeldebremse und sperrt dabei die eigene IP eine Minute lang –
+  zwei Läufe direkt hintereinander brauchen also eine Minute Pause.
+
+## Noch nicht abgedeckt (bewusst)
+
+- Lasttests mit vielen gleichzeitigen Nutzern
+- Pixelgenaue Vergleiche von Bildschirmfotos (zu wartungsintensiv; Fotos liegen bei Fehlern im CI-Lauf)
+- Verschiedene Browser (nur Chrome)
