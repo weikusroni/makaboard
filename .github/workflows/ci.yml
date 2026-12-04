@@ -1,0 +1,78 @@
+# Automatische Prüfung bei jedem Push und Pull Request:
+# Typprüfung, Build, Sicherheitsprüfung der Abhängigkeiten und Endetest in echtem Chrome.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: makaboard
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_BASE_URL: http://localhost:3000
+      OIDC_ISSUER_URL: http://localhost:4000
+      OIDC_CLIENT_ID: makaboard
+      # Nur für den Mock-Anmeldedienst im Test – kein echtes Geheimnis
+      OIDC_CLIENT_SECRET: makaboard-test-secret
+      OIDC_ALLOW_INSECURE: "true"
+      DATABASE_URL: postgres://postgres@localhost:5433/makaboard
+      ADMIN_USERS: chef@example.com
+      PGPORT: "5433"
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typprüfung
+        run: npm run typecheck
+      - name: Bekannte Sicherheitslücken in Abhängigkeiten
+        run: npm audit --audit-level=high
+      - name: Build
+        run: npm run build
+      - name: App und Mock-Anmeldedienst starten
+        run: |
+          export SESSION_SECRET=$(openssl rand -hex 32)
+          nohup node tests/mock-oidc.mjs > oidc.log 2>&1 &
+          sleep 1
+          nohup node server/dist/index.js > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/healthz && break; sleep 0.5; done
+      - name: Endetest
+        run: |
+          npm install --no-save playwright@1.63.0
+          node tests/e2e.cjs
+      - name: Protokolle bei Fehler
+        if: failure()
+        run: tail -n 100 app.log oidc.log || true
+      - name: Bildschirmfotos bei Fehler
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: /tmp/makaboard-shots
+          if-no-files-found: ignore

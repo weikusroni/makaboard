@@ -4,6 +4,7 @@ import { canEdit, getBoardAccess } from "./access.js";
 import { config } from "./config.js";
 import { query } from "./db.js";
 import { currentUser, handle, HttpError, UUID_RE, uuidParam } from "./http.js";
+import { takeUploadBudget, uploadLimitText } from "./limits.js";
 import { log } from "./log.js";
 
 /**
@@ -116,6 +117,7 @@ filesRouter.post(
     const ext = extOf(name);
     if (BLOCKED_EXT.has(ext)) throw new HttpError(415, `Dateien vom Typ .${ext} sind aus Sicherheitsgründen nicht erlaubt`);
     const mimeType = MIME_BY_EXT[ext] ?? "application/octet-stream";
+    if (!takeUploadBudget(u.principal, body.length)) throw new HttpError(429, uploadLimitText());
 
     const { rows } = await query<{ id: string; created_at: Date }>(
       `insert into board_attachments (board_id, file_name, mime_type, size_bytes, data, created_by)

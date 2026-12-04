@@ -12,6 +12,7 @@ import { authRouter, loadUser, requireUser, sameOriginOnly, sessionMiddleware } 
 import { config } from "./config.js";
 import { migrate, pool } from "./db.js";
 import { cleanupAttachments } from "./files.js";
+import { apiLimiter, loginLimiter } from "./limits.js";
 import { log } from "./log.js";
 import { realtime, setupRealtime } from "./realtime.js";
 
@@ -65,6 +66,7 @@ async function main() {
 
   app.use(sessionMiddleware);
   app.use(loadUser);
+  app.use(["/auth/login", "/auth/callback", "/auth/dev-login"], loginLimiter);
   app.use(authRouter);
 
   app.get("/api/config", (_req, res) => {
@@ -75,7 +77,7 @@ async function main() {
     res.setHeader("Cache-Control", "no-store");
     res.json({ ...publicConfig(), user: req.user ? meResponse(req.user) : null });
   });
-  app.use("/api", sameOriginOnly, express.json({ limit: "1mb" }), requireUser, apiRouter);
+  app.use("/api", sameOriginOnly, express.json({ limit: "1mb" }), requireUser, apiLimiter, apiRouter);
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Nicht gefunden" });
   });

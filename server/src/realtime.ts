@@ -7,6 +7,7 @@ import { canEdit, getBoardAccess, type Role } from "./access.js";
 import { sessionMiddleware } from "./auth.js";
 import { config } from "./config.js";
 import { query } from "./db.js";
+import { takeUploadBudget, uploadLimitText } from "./limits.js";
 import { log } from "./log.js";
 import { colorForUser, getUserById, type User } from "./users.js";
 
@@ -344,6 +345,10 @@ function onConnection(socket: BoardSocket) {
       if (typeof f.dataURL !== "string" || !f.dataURL.startsWith("data:") || f.dataURL.length > maxDataUrl) {
         socket.emit("board:error", { message: `Bild zu groß (max. ${Math.round(config.maxFileBytes / 1024 / 1024)} MB).` });
         continue;
+      }
+      if (!takeUploadBudget(user.principal, f.dataURL.length)) {
+        socket.emit("board:error", { message: uploadLimitText() });
+        break;
       }
       try {
         await query(

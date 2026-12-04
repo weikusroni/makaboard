@@ -174,6 +174,9 @@ Sicherungen zusätzlich auf ein anderes System kopieren (z. B. Fileserver-Backup
 | `SESSION_MAX_AGE_HOURS` | nein | Sitzungsdauer, Standard 12 |
 | `MAX_FILE_MB` | nein | Max. Größe von Bildern auf dem Board, Standard 10 |
 | `MAX_ATTACHMENT_MB` | nein | Max. Größe hochgeladener Dateien (PDF, Office …), Standard 25 |
+| `UPLOAD_MB_PER_HOUR` | nein | Upload-Menge (Dateien + Bilder) pro Benutzer und Stunde, Standard 500 |
+| `LOGIN_RATE_LIMIT_PER_MIN` | nein | Anmeldeversuche pro IP und Minute, Standard 30 |
+| `API_RATE_LIMIT_PER_MIN` | nein | API-Anfragen pro Benutzer und Minute, Standard 600 |
 | `TRUST_PROXY` | nein | Anzahl Proxies vor der App, Standard 1 bei https |
 
 ## Sicherheit
@@ -239,7 +242,7 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata, DMAIC, Größe ändern), Formauswahl am Pfeilende, Linien-Optionen, „Alles anzeigen“, Wertstrom-Größen, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-(130 Prüfungen). Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
+(132 Prüfungen). Bei jedem Push prüft GitHub Actions (`.github/workflows/ci.yml`) Typen, Build, Abhängigkeiten (`npm audit`) und den Endetest. Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 
 ## Lizenzen
 

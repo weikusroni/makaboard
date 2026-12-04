@@ -1375,6 +1375,9 @@ async function socketFor(context) {
     });
     check(thumbOk, "Übersicht zeigt echtes Vorschaubild");
     await a.screenshot({ path: `${SHOTS}/05-raum-uebersicht.png` });
+    // Missbrauchsschutz: API meldet ihr Anfragekontingent pro Benutzer
+    const limited = await a.request.get(`${APP}/api/me`);
+    check(/q=\d+/.test(limited.headers()["ratelimit-policy"] || ""), "API: Anfragen pro Minute begrenzt (RateLimit-Policy)", limited.headers()["ratelimit-policy"]);
     await a.getByRole("button", { name: "Abmelden" }).click();
     await a.waitForURL((url) => !url.href.startsWith(`${APP}/r/`), { timeout: 10000 });
     const confirmBtn = a.locator('button[type="submit"], button[autofocus]');
@@ -1384,6 +1387,10 @@ async function socketFor(context) {
     check(true, "Abmelden über Keycloak-Logout-Endpunkt zurück zur Anmeldeseite");
     const me = await a.request.get(`${APP}/api/me`);
     check(me.status() === 401, "Sitzung nach Abmelden beendet");
+    // Missbrauchsschutz: Dauerfeuer auf die Anmeldung wird gebremst (ganz am Ende, sperrt diese IP für eine Minute)
+    const loginCodes = [];
+    for (let i = 0; i < 40; i += 1) loginCodes.push((await a.request.get(`${APP}/auth/login`, { maxRedirects: 0 })).status());
+    check(loginCodes.includes(429) && loginCodes[0] !== 429, "Anmeldung: Dauerfeuer wird nach dem Limit mit 429 abgewiesen", loginCodes.join(","));
 
     for (const [name, page] of [
       ["Markus", a],

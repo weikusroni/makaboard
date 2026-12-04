@@ -1,6 +1,6 @@
 {
   "name": "makaboard",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "private": true,
   "type": "module",
   "description": "Selbst gehostetes Team-Whiteboard auf Basis von Excalidraw mit Keycloak-Login",
@@ -23,6 +23,7 @@
     "compression": "^1.8.1",
     "connect-pg-simple": "^10.0.0",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
     "express-session": "^1.18.2",
     "helmet": "^8.1.0",
     "openid-client": "^6.8.1",
@@ -53,5 +54,16 @@
     "tsx": "^4.20.5",
     "typescript": "^5.9.2",
     "vite": "^8.0.0"
+  },
+  "overrides": {
+    "lodash-es": "^4.18.1",
+    "katex": "^0.18.11",
+    "ws": "^8.23.1",
+    "@excalidraw/excalidraw": {
+      "nanoid": "^3.3.20"
+    },
+    "mermaid": {
+      "nanoid": "^5.1.16"
+    }
   }
 }

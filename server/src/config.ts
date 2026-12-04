@@ -26,6 +26,10 @@ const schema = z
     ALLOWED_ORIGINS: z.string().optional(),
     MAX_FILE_MB: z.coerce.number().positive().default(10),
     MAX_ATTACHMENT_MB: z.coerce.number().positive().max(500).default(25),
+    /** Schutz gegen Missbrauch (pro Minute bzw. pro Stunde und Benutzer) */
+    LOGIN_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(30),
+    API_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(600),
+    UPLOAD_MB_PER_HOUR: z.coerce.number().positive().default(500),
   })
   .superRefine((cfg, ctx) => {
     if (cfg.AUTH_MODE === "oidc") {
@@ -79,6 +83,9 @@ export const config = {
     .filter(Boolean),
   maxFileBytes: Math.round(env.MAX_FILE_MB * 1024 * 1024),
   maxAttachmentBytes: Math.round(env.MAX_ATTACHMENT_MB * 1024 * 1024),
+  loginRateLimitPerMin: env.LOGIN_RATE_LIMIT_PER_MIN,
+  apiRateLimitPerMin: env.API_RATE_LIMIT_PER_MIN,
+  uploadBytesPerHour: Math.round(env.UPLOAD_MB_PER_HOUR * 1024 * 1024),
 };
 
 export type AppConfig = typeof config;

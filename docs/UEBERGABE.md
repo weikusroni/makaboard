@@ -29,7 +29,8 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
 
 - Dürfen die Clients youtube.com / vimeo.com erreichen? (sonst bleiben Videos schwarz)
 - Proxy entfernt keinen `Referer`-Header (YouTube-Fehler 153)
-- Speicher: Uploads bis 25 MB pro Datei (`MAX_ATTACHMENT_MB`), DB-Wachstum beobachten
+- Speicher: Uploads bis 25 MB pro Datei (`MAX_ATTACHMENT_MB`) und 500 MB pro Benutzer und Stunde (`UPLOAD_MB_PER_HOUR`), DB-Wachstum beobachten
+- Missbrauchsschutz: Anmeldung 30 Versuche/Minute je IP, API 600 Anfragen/Minute je Benutzer. Hinter einem Proxy `TRUST_PROXY` richtig setzen, sonst teilen sich alle die IP des Proxys.
 - Admins (`ADMIN_USERS` / Keycloak-Rolle) können jedes Board öffnen. Ein Board aus dem persönlichen Bereich einer anderen Person
   erscheint bei ihnen als „Boards von …“ mit dem Hinweis „Admin-Zugriff“ – nicht in „Mit mir geteilt“, solange es nicht geteilt ist
 - Fett/kursiv/unterstrichen sind eigene Schriftdateien (`client/src/fonts/`, SIL OFL) – sie werden vom eigenen Server geladen
