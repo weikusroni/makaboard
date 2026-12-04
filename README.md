@@ -61,7 +61,7 @@ npm run dev:client   # http://localhost:5173
 npm run build
 ```
 
-End-to-end tests: 129 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md.
+End-to-end tests: 130 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md.
 The repository ships an agent skill in `.claude/skills/` (Emil Kowalski's `apple-design`, MIT) that Claude Code and GitHub Copilot pick up automatically.
 
 Stack: Node.js 22, Express 5, Socket.IO, openid-client, PostgreSQL, React 19, Vite, Excalidraw 0.18, pdf.js.

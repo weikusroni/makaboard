@@ -1337,6 +1337,21 @@ async function socketFor(context) {
         return { titleW: Math.round(t.width), overlap };
       });
       check(lay.titleW > 300 && !lay.overlap, "Langer Boardname: Titel nutzt den Platz; Zoom liegt bei niedrigem Fenster frei", JSON.stringify(lay));
+      // HIG: kleine Knöpfe der Kontextleiste haben eine Trefferfläche von gut 44 px Höhe
+      await lp.locator(".toolbar").getByRole("button", { name: "Post-it", exact: true }).click();
+      await lp.getByLabel("Post-it Gelb").click();
+      await lp.waitForSelector("textarea.excalidraw-wysiwyg");
+      await lp.keyboard.type("Ziel");
+      await lp.keyboard.press("Escape");
+      await sleep(400);
+      await lp.evaluate(() => { const api = window.__tb.api; const p = api.getSceneElements().find((x) => x.customData && x.customData.tb === "postit"); api.updateScene({ appState: { selectedElementIds: { [p.id]: true } } }); });
+      await sleep(300);
+      const hits = await lp.evaluate(() => [...document.querySelectorAll(".selection-bar .bar-btn, .selection-bar .bar-swatch")].filter((e) => e.getBoundingClientRect().width).map((e) => {
+        const r = e.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const at = (y) => { const h = document.elementFromPoint(cx, y); return h === e || (!!h && e.contains(h)); };
+        return at(cy - 20) && at(cy + 20);
+      }));
+      check(hits.length >= 8 && hits.every(Boolean), "Kontextleiste: Farbfelder und Knöpfe mit ≥ 40 px hoher Trefferfläche", JSON.stringify(hits));
       await lp.close();
       await a.request.delete(`${APP}/api/rooms/${created.id}`, { headers: { Origin: APP } });
     }

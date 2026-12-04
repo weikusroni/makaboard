@@ -2450,17 +2450,17 @@ table.members select {
   align-content: center;
   gap: 1px;
   border-radius: 12px;
-  background: var(--fox);
+  background: #c44b00; /* Weiß auf Fuchs-Orange hätte nur 3,1:1 – so 4,8:1 */
   color: #fff;
   box-shadow:
     0 1px 2px rgba(180, 70, 0, 0.35),
     0 8px 16px -8px rgba(253, 96, 1, 0.7);
 }
 .tool-btn.lean-tool:hover {
-  background: #ec5900;
+  background: #ad4200;
 }
 .tool-btn.lean-tool.open {
-  background: #cf4e00;
+  background: #a84000;
 }
 .tool-btn.lean-tool.has-menu::after {
   border-bottom-color: rgba(255, 255, 255, 0.85);
@@ -2744,4 +2744,29 @@ table.members select {
   .board-canvas .layer-ui__wrapper__footer-left {
     margin-left: 70px;
   }
+}
+
+/* HIG: Trefferflächen ≥ 44 px (bzw. bis zur Nachbar-Mitte), ohne die sichtbaren Symbole zu vergrößern.
+   :where() hält die Spezifität bei 0, damit vorhandene position-Regeln gewinnen. */
+:where(.icon-btn, .bar-btn, .bar-swatch, .pen-color) {
+  position: relative;
+}
+.icon-btn::before,
+.bar-btn::before,
+.bar-swatch::before,
+.pen-color::before {
+  content: "";
+  position: absolute;
+}
+.icon-btn::before {
+  inset: -6px -2px;
+}
+.bar-btn::before {
+  inset: -6px 0;
+}
+.bar-swatch::before {
+  inset: -11px -3px;
+}
+.pen-color::before {
+  inset: -6px -3px;
 }
