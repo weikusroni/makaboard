@@ -2530,7 +2530,7 @@ table.members select {
 .lean-thumb {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 11;
+  aspect-ratio: 16 / 10;
   margin-bottom: 4px;
   border-radius: 9px;
   background: var(--paper);
@@ -2915,4 +2915,22 @@ table.members select {
   .mm-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Raster-Vorlagen: Spalten/Bahnen entfernen („−“) und die betroffene Fläche beim Überfahren */
+.grid-minus span {
+  box-shadow: 0 0 0 1.5px var(--muted);
+  color: var(--muted);
+}
+.grid-minus:hover span {
+  background: var(--red);
+  box-shadow: 0 0 0 1.5px var(--red);
+  color: #fff;
+}
+.grid-doomed {
+  position: absolute;
+  border-radius: 4px;
+  background: rgb(183 53 43 / 0.12);
+  box-shadow: inset 0 0 0 2px rgb(183 53 43 / 0.55);
+  pointer-events: none;
 }

@@ -35,7 +35,8 @@ export type FlowKind =
   | "manualOperation"
   | "merge"
   | "triangle"
-  | "blockArrow";
+  | "blockArrow"
+  | "person";
 
 interface FlowDef {
   label: string;
@@ -223,6 +224,19 @@ export const FLOW_SHAPES: Record<FlowKind, FlowDef> = {
     ],
     box: (w, h) => [w / 4, 0, (w * 3) / 4, h],
   },
+  person: {
+    label: "Mensch / Rolle",
+    w: 150,
+    h: 140,
+    // Oberkörper mit runden Schultern, darin die Beschriftung; der Kopf sitzt darüber
+    outline: (w, h) => {
+      const top = h * 0.36;
+      const sh = Math.min(h * 0.22, w * 0.3);
+      return [...arc(w / 2, top + sh, w * 0.46, sh, 180, 360), [w * 0.96, h], [w * 0.04, h]];
+    },
+    extra: (w, h) => [arc(w / 2, h * 0.17, Math.min(w, h) * 0.15, Math.min(w, h) * 0.15, 0, 360, 28)],
+    box: (w, h) => [w * 0.04, h * 0.36, w * 0.96, h],
+  },
   blockArrow: {
     label: "Blockpfeil",
     w: 170,
@@ -259,6 +273,7 @@ export const FLOW_ORDER: FlowKind[] = [
   "rounded",
   "triangle",
   "blockArrow",
+  "person",
 ];
 
 export interface FlowPartData {
@@ -273,12 +288,13 @@ export const flowData = (el: El | undefined | null): FlowPartData | null => {
 };
 
 /** Baupläne (Skelette) einer Form an x/y – auch für die Vorschau im Menü. */
-export function flowSkeletons(kind: FlowKind, x: number, y: number, opts: { w?: number; h?: number; fill?: string; text?: string } = {}): Skeleton[] {
+export function flowSkeletons(kind: FlowKind, x: number, y: number, opts: { w?: number; h?: number; fill?: string; text?: string; fontFamily?: number; fontSize?: number } = {}): Skeleton[] {
   const def = FLOW_SHAPES[kind];
   const w = opts.w ?? def.w;
   const h = opts.h ?? def.h;
   const fill = opts.fill ?? FLOW_FILL;
-  const label = opts.text ? { label: { text: opts.text, fontSize: 18, textAlign: "center", verticalAlign: "middle", strokeColor: INK } } : {};
+  const font = opts.fontFamily ? { fontFamily: opts.fontFamily } : {};
+  const label = opts.text ? { label: { text: opts.text, fontSize: opts.fontSize ?? 18, ...font, textAlign: "center", verticalAlign: "middle", strokeColor: INK } } : {};
   if (def.native) {
     return [
       {
@@ -302,10 +318,15 @@ export function flowSkeletons(kind: FlowKind, x: number, y: number, opts: { w?: 
   const line = (pts: P[], closed: boolean, part: FlowPartData["part"]): Skeleton => {
     const all = closed ? [...pts, pts[0]!] : pts;
     const [ox, oy] = all[0]!;
+    const xs = all.map(([px]) => px);
+    const ys = all.map(([, py]) => py);
     return {
       type: "line",
       x: x + ox,
       y: y + oy,
+      // Maße aus den Punkten – sonst stimmen Auswahlrahmen, Export und Rahmen-Zugehörigkeit nicht
+      width: Math.max(...xs) - Math.min(...xs),
+      height: Math.max(...ys) - Math.min(...ys),
       points: all.map(([px, py]) => [px - ox, py - oy]),
       backgroundColor: closed ? fill : "transparent",
       fillStyle: "solid",

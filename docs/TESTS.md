@@ -11,10 +11,13 @@ Zwei Ebenen, beide laufen bei jedem Push automatisch (GitHub Actions, `.github/w
 
 - **Einzeltest**, wenn sich etwas als Funktion mit Eingabe und Ergebnis prüfen lässt:
   Rechte (`server/src/access.ts`), Kontingente (`limits.ts`), Geometrie der Verbinder,
-  Tabellen-Layout, Abgleich der Lean-Rahmen (verschieben, löschen, wiederherstellen, Größe).
+  Tabellen-Layout, Abgleich der Lean-Rahmen (verschieben, löschen, wiederherstellen, Größe), Spalten und Bahnen
+  in Raster-Vorlagen (`tests/unit/grid.test.ts`: einfügen, entfernen, bis auf eine Spalte verkleinern – alles bleibt im Rahmen,
+  Kopfzeile und Legende werden nie kopiert), Aussehen neuer Verbindungen (`connectors.test.ts`).
   Excalidraw läuft dafür in jsdom; `tests/unit/setup-dom.ts` ersetzt Schriften und Textmessung grob.
 - **Endetest**, wenn mehrere Nutzer, der Server, die Datenbank oder echte Bedienung beteiligt sind:
-  Anmeldung, Teilen, Live-Änderungen, Upload, Kontextleiste, Menüs, Missbrauchsschutz.
+  Anmeldung, Teilen, Live-Änderungen, Upload, Kontextleiste, Menüs, Missbrauchsschutz, Griffe + / − an Raster-Vorlagen
+  mit Strg+Z (Fokus bleibt auf dem Board), senkrechte Pfeilenden, übernommener Linienstil.
 - Neue Funktion: mindestens eine Prüfung auf der passenden Ebene. Fehler gefunden: zuerst eine Prüfung,
   die ihn zeigt, dann die Korrektur.
 

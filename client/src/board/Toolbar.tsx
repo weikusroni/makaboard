@@ -29,6 +29,7 @@ import { lastPostitColor, POSTIT_COLORS } from "../tools/postit";
 import { previewSvg } from "../tools/preview";
 import { VSM_GROUPS, VSM_TEMPLATES, vsmPreview, vsmTemplatePreview, type VsmKind, type VsmSize } from "../tools/vsm";
 import { LEAN_ITEMS, leanPreview, type LeanKind } from "../tools/lean";
+import { focusBoard } from "./focus";
 export const POSTIT_DRAG_TYPE = "application/x-makaboard-postit";
 export const FLOW_DRAG_TYPE = "application/x-makaboard-shape";
 export const VSM_DRAG_TYPE = "application/x-makaboard-vsm";
@@ -147,13 +148,17 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
     el.style.removeProperty("translate");
     el.style.removeProperty("max-height");
     const margin = 12;
-    const r = el.getBoundingClientRect();
+    // ohne Transform messen: die Einblend-Animation skaliert das Menü in diesem Moment noch
+    const measure = () => {
+      const top = ((el.offsetParent as HTMLElement | null)?.getBoundingClientRect().top ?? 0) + el.offsetTop;
+      return { top, bottom: top + el.offsetHeight, height: el.offsetHeight };
+    };
     const room = window.innerHeight - 2 * margin;
-    if (r.height > room) {
+    if (measure().height > room) {
       el.style.maxHeight = `${room}px`;
       el.style.overflowY = "auto";
     }
-    const r2 = el.getBoundingClientRect();
+    const r2 = measure();
     const below = r2.bottom - (window.innerHeight - margin);
     const above = margin - r2.top;
     if (below > 0) el.style.translate = `0 ${-below}px`;
@@ -177,10 +182,12 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
   const use = (t: Tool) => {
     setFlyout(null);
     api.setActiveTool({ type: t });
+    focusBoard();
   };
   const run = (fn: () => void) => () => {
     setFlyout(null);
     api.setActiveTool({ type: "selection" });
+    focusBoard(); // zuerst: ein Dialog, den fn öffnet, holt sich den Fokus danach selbst
     fn();
   };
   const ShapeIcon = shape === "ellipse" ? IconEllipse : shape === "diamond" ? IconDiamond : IconRect;
@@ -444,7 +451,17 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
               <span className="lean-head-sub">Vorlage anklicken – sie erscheint in der Bildmitte</span>
             </div>
             <div className="lean-grid">
-              {LEAN_ITEMS.filter((i) => i.hint !== "einzeln").map((item) => (
+              {LEAN_ITEMS.filter((i) => i.group === "lean").map((item) => (
+                <button key={item.kind} type="button" role="menuitem" aria-label={item.label} className="lean-item" onClick={run(() => onLean(item.kind))}>
+                  <span className="lean-thumb" dangerouslySetInnerHTML={{ __html: leanPreview(item.kind) }} />
+                  <span className="lean-label">{item.label}</span>
+                  <span className="lean-hint">{item.hint}</span>
+                </button>
+              ))}
+            </div>
+            <div className="palette-title">IT-Architektur</div>
+            <div className="lean-grid">
+              {LEAN_ITEMS.filter((i) => i.group === "it").map((item) => (
                 <button key={item.kind} type="button" role="menuitem" aria-label={item.label} className="lean-item" onClick={run(() => onLean(item.kind))}>
                   <span className="lean-thumb" dangerouslySetInnerHTML={{ __html: leanPreview(item.kind) }} />
                   <span className="lean-label">{item.label}</span>
@@ -454,7 +471,7 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
             </div>
             <div className="palette-title">Einzeln</div>
             <div className="lean-singles">
-              {LEAN_ITEMS.filter((i) => i.hint === "einzeln").map((item) => (
+              {LEAN_ITEMS.filter((i) => i.group === "single").map((item) => (
                 <button key={item.kind} type="button" role="menuitem" aria-label={item.label} className="lean-item single" onClick={run(() => onLean(item.kind))}>
                   <span className="lean-thumb" dangerouslySetInnerHTML={{ __html: leanPreview(item.kind) }} />
                   <span className="lean-label">{item.label}</span>

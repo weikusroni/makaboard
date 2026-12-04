@@ -73,8 +73,12 @@ export function routeOf(arrow: El, byId: Map<string, El>): Pt[] | null {
   const gap = branch ? 0 : CONNECTOR_GAP;
   const startEl = a.startBinding ? byId.get(a.startBinding.elementId) : undefined;
   const endEl = a.endBinding ? byId.get(a.endBinding.elementId) : undefined;
-  const startRef = isAnchorable(startEl) ? centerOf(startEl) : current[0]!;
-  const endRef = isAnchorable(endEl) ? centerOf(endEl) : current[current.length - 1]!;
+  // Bezugspunkt fürs automatische Andocken: ein festes Gegenende zählt mit seinem Andockpunkt
+  // (Pfeil rechts aus der Form, Ziel darunter → oben andocken), sonst die Mitte der Gegenform.
+  const fixedPoint = (el: El | undefined, spec: AnchorSpec | null | undefined) =>
+    spec && spec !== "auto" && isAnchorable(el) ? anchorPoint(el, spec, 0).p : null;
+  const startRef = fixedPoint(startEl, conn.s) ?? (isAnchorable(startEl) ? centerOf(startEl) : current[0]!);
+  const endRef = fixedPoint(endEl, conn.e) ?? (isAnchorable(endEl) ? centerOf(endEl) : current[current.length - 1]!);
   const s = resolveEnd(a, "s", conn, byId, endRef, branch, gap);
   const e = resolveEnd(a, "e", conn, byId, startRef, branch, gap);
   if (!s && !e) return null;
@@ -167,6 +171,58 @@ export interface ConnectOptions {
   strokeWidth?: number;
   customData?: Record<string, unknown>;
   id?: string;
+  /** Aussehen eines vorhandenen Verbinders übernehmen (Spitzen, Strich, Farbe, Form) */
+  look?: ConnLook | null;
+}
+
+/** Aussehen eines Verbinders – wird für neue Verbindungen von derselben Form übernommen. */
+export interface ConnLook {
+  style: ConnStyle;
+  startArrowhead: string | null;
+  endArrowhead: string | null;
+  strokeColor: string;
+  strokeWidth: number;
+  strokeStyle: string;
+}
+
+/**
+ * Wie sind die vorhandenen Verbindungen dieser Form gestaltet? Bevorzugt eine abgehende, sonst eine
+ * ankommende – die jüngste zählt. So geht es „im gleichen Stil“ weiter (z. B. Linien ohne Spitze im 5×Warum).
+ */
+export function lookOf(elements: readonly El[], elementId: string): ConnLook | null {
+  let best: El | null = null;
+  let bestScore = -Infinity;
+  for (const el of elements) {
+    if (el.isDeleted || (el.type !== "arrow" && el.type !== "line")) continue;
+    const a = el as LinearLike;
+    const out = a.startBinding?.elementId === elementId;
+    const inn = a.endBinding?.elementId === elementId;
+    if (!out && !inn) continue;
+    const score = (out ? 1e14 : 0) + (el.updated ?? 0);
+    if (score > bestScore) {
+      best = el;
+      bestScore = score;
+    }
+  }
+  if (!best) return null;
+  const line = best as LinearLike & { startArrowhead?: string | null; endArrowhead?: string | null };
+  const conn = connOf(best);
+  const style: ConnStyle = conn?.style && conn.style !== "manual" ? conn.style : line.points.length > 2 ? "curve" : "straight";
+  return {
+    style,
+    startArrowhead: line.startArrowhead ?? null,
+    endArrowhead: line.endArrowhead ?? null,
+    strokeColor: best.strokeColor,
+    strokeWidth: best.strokeWidth,
+    strokeStyle: best.strokeStyle,
+  };
+}
+
+/** Stil für eine neue Verbindung aus einer Seite: Mindmap-Äste („branch“) laufen nur waagerecht – nach oben/unten als Bogen. */
+export function lookForSide(look: ConnLook | null, side: "top" | "right" | "bottom" | "left"): ConnLook | null {
+  if (!look) return null;
+  if (look.style === "branch" && (side === "top" || side === "bottom")) return { ...look, style: "curve" };
+  return look;
 }
 
 /** Neuen Verbinder zwischen zwei Elementen bauen (ohne zu speichern). */
@@ -174,7 +230,8 @@ export function buildConnector(byId: Map<string, El>, fromId: string, toId: stri
   const from = byId.get(fromId);
   const to = byId.get(toId);
   if (!isAnchorable(from) || !isAnchorable(to)) return null;
-  const conn: Conn = { s: opts.s ?? "auto", e: opts.e ?? "auto", style: opts.style ?? "curve" };
+  const look = opts.look ?? null;
+  const conn: Conn = { s: opts.s ?? "auto", e: opts.e ?? "auto", style: opts.style ?? look?.style ?? "curve" };
   const gap = conn.style === "branch" ? 0 : CONNECTOR_GAP;
   const probe = {
     ...from,
@@ -198,12 +255,13 @@ export function buildConnector(byId: Map<string, El>, fromId: string, toId: stri
         type: "arrow",
         ...(opts.id ? { id: opts.id } : {}),
         ...toLinear(route),
-        strokeColor: opts.stroke ?? INK,
-        strokeWidth: opts.strokeWidth ?? 2,
+        strokeColor: opts.stroke ?? look?.strokeColor ?? INK,
+        strokeWidth: opts.strokeWidth ?? look?.strokeWidth ?? 2,
+        strokeStyle: look?.strokeStyle ?? "solid",
         roughness: 0,
-        roundness: conn.style === "straight" ? null : { type: 2 },
-        endArrowhead: opts.head === false ? null : "arrow",
-        startArrowhead: null,
+        roundness: conn.style === "straight" || conn.style === "elbow" ? null : { type: 2 },
+        endArrowhead: opts.head === false ? null : look ? look.endArrowhead : "arrow",
+        startArrowhead: look ? look.startArrowhead : null,
       } as never,
     ],
     { regenerateIds: !opts.id },

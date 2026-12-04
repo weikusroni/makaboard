@@ -32,6 +32,32 @@ describe("Verbinder-Geometrie", () => {
     expect(pts.at(-1)).toEqual(p3);
   });
 
+  it("Bögen laufen senkrecht aus der Startseite und senkrecht in die Zielseite", () => {
+    const cases: [Pt, Pt, Pt, Pt][] = [
+      [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 80, y: 300 }, { x: 0, y: -1 }], // rechts raus, oben rein (Ziel darunter)
+      [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: -60, y: 280 }, { x: 0, y: -1 }], // Ziel links darunter
+      [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 300, y: 120 }, { x: -1, y: 0 }], // versetzt gegenüber
+      [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 200 }, { x: 0, y: -1 }], // genau untereinander
+    ];
+    for (const [p0, n0, p3, n3] of cases) {
+      const pts = curvePoints(p0, n0, p3, n3);
+      const first = pts[1]!;
+      const last = pts[pts.length - 2]!;
+      const dir = (a: Pt, b: Pt) => { const l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }; };
+      const out = dir(p0, first);
+      const inn = dir(p3, last);
+      expect(out.x * n0.x + out.y * n0.y, `raus ${JSON.stringify(p3)}`).toBeGreaterThan(0.97);
+      expect(inn.x * n3.x + inn.y * n3.y, `rein ${JSON.stringify(p3)}`).toBeGreaterThan(0.97);
+    }
+  });
+
+  it("von Hand gebogen: Kurve läuft durch den Punkt, Enden bleiben senkrecht", () => {
+    const pts = curvePoints({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 300, y: 0 }, { x: -1, y: 0 }, [0.5, 0.3]);
+    expect(pts.some((p) => Math.abs(p.x - 150) < 0.5 && Math.abs(p.y - 90) < 0.5)).toBe(true);
+    expect(pts[1]!.y).toBeCloseTo(0);
+    expect(pts[pts.length - 2]!.y).toBeCloseTo(0);
+  });
+
   it("Ankerpunkt rechts-mittig liegt auf der rechten Kante, mit Abstand davor", () => {
     const { p, n } = anchorPoint(rect(0, 0, 200, 100), [1, 0.5], 8);
     expect(p.x).toBeCloseTo(208);

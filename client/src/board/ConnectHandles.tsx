@@ -4,7 +4,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef, useState } from "react";
 
 import { cloneShapeAt, isConnectable } from "../tools/connect";
-import { connectElements, isAnchorable } from "../tools/connectors";
+import { connectElements, isAnchorable, lookForSide, lookOf } from "../tools/connectors";
 import { cloneFlowAt, FLOW_SHAPES, flowData, flowLabelOf, flowPreview, insertFlowShape, selectedFlowLabel, type FlowKind } from "../tools/flow";
 import { previewSvg } from "../tools/preview";
 import { anchorPoint, nearestAnchor, type Fraction } from "../tools/geometry";
@@ -23,8 +23,8 @@ type El = ExcalidrawElement;
 
 /** Was am losgelassenen Pfeilende entstehen kann (Miro: Schnellauswahl). */
 type PickKind = "same" | "postit" | FlowKind;
-const PICK_KINDS: FlowKind[] = ["process", "rounded", "decision", "terminator", "data", "document", "database", "connector"];
-const PICK_LABEL: Partial<Record<FlowKind, string>> = { rounded: "Abgerundet", decision: "Entscheidung", terminator: "Start/Ende", data: "Daten" };
+const PICK_KINDS: FlowKind[] = ["process", "rounded", "decision", "terminator", "data", "document", "database", "person", "connector"];
+const PICK_LABEL: Partial<Record<FlowKind, string>> = { rounded: "Abgerundet", decision: "Entscheidung", terminator: "Start/Ende", data: "Daten", person: "Mensch" };
 
 interface Pick {
   side: Side;
@@ -136,8 +136,10 @@ export function ConnectHandles({ api }: { api: ExcalidrawImperativeAPI | null })
       else addMindmapNode(api, "sibling", undefined, { before: d.side === "top" });
       return;
     }
+    // neue Verbindung im Stil der vorhandenen Verbindungen dieser Form (Linie/Pfeil, Bogen/gerade, Farbe)
+    const look = lookForSide(lookOf(api.getSceneElements(), src.id), d.side);
     if (d.target) {
-      connectElements(api, src.id, d.target.id, { s: SIDE_ANCHOR[d.side], e: d.anchor ?? "auto" });
+      connectElements(api, src.id, d.target.id, { s: SIDE_ANCHOR[d.side], e: d.anchor ?? "auto", look });
       api.updateScene({ appState: { selectedElementIds: { [d.target.id]: true }, selectedGroupIds: {} } as never });
       return;
     }
@@ -153,7 +155,7 @@ export function ConnectHandles({ api }: { api: ExcalidrawImperativeAPI | null })
       at = { x: (x1 + x2) / 2 + dx * (x2 - x1 + gap), y: (y1 + y2) / 2 + dy * (y2 - y1 + gap) };
     }
     const id = isPostit(src) ? insertPostit(api, src.backgroundColor, at) : flowLabel ? cloneFlowAt(api, src, at) : cloneShapeAt(api, src, at);
-    connectElements(api, src.id, id, { s: SIDE_ANCHOR[d.side], e: "auto" });
+    connectElements(api, src.id, id, { s: SIDE_ANCHOR[d.side], e: "auto", look });
   };
 
   /** Auswahl am Pfeilende umsetzen: Element anlegen und vom Quell-Element aus verbinden */
@@ -164,7 +166,8 @@ export function ConnectHandles({ api }: { api: ExcalidrawImperativeAPI | null })
     if (kind === "same") id = isPostit(src) ? insertPostit(api, src.backgroundColor, p.at) : flowLabel ? cloneFlowAt(api, src, p.at) : cloneShapeAt(api, src, p.at);
     else if (kind === "postit") id = insertPostit(api, isPostit(src) ? src.backgroundColor : "#fff3bf", p.at);
     else id = insertFlowShape(api, kind, p.at);
-    connectElements(api, src.id, id, { s: SIDE_ANCHOR[p.side], e: "auto" });
+    const look = lookForSide(lookOf(api.getSceneElements(), src.id), p.side);
+    connectElements(api, src.id, id, { s: SIDE_ANCHOR[p.side], e: "auto", look });
   };
 
   const [x1, y1, x2, y2] = parts.length ? getCommonBounds(parts) : [0, 0, 0, 0];

@@ -178,6 +178,15 @@ describe("Lean-Rahmen: Inhalte, Kästchen, Tabellen", () => {
 describe("Lean-Vorlagen: Bauplan", () => {
   const bounds = (e: El) => {
     const pts = (e as { points?: [number, number][] }).points;
+    if (!pts && e.angle) {
+      const cx = e.x + e.width / 2;
+      const cy = e.y + e.height / 2;
+      const c = Math.abs(Math.cos(e.angle));
+      const s = Math.abs(Math.sin(e.angle));
+      const hw = (e.width * c + e.height * s) / 2;
+      const hh = (e.width * s + e.height * c) / 2;
+      return [cx - hw, cy - hh, cx + hw, cy + hh];
+    }
     if (!pts) return [e.x, e.y, e.x + e.width, e.y + e.height];
     const xs = pts.map(([px]) => e.x + px);
     const ys = pts.map(([, py]) => e.y + py);

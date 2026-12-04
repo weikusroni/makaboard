@@ -1046,12 +1046,12 @@ async function socketFor(context) {
         await e.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: -20000 - Math.random() * 5000, scrollY: -20000, zoom: { value: 1 } } }));
         await e.locator(".toolbar").getByRole("button", { name: "Lean-Werkzeuge" }).click();
         leanItems = await e.evaluate(() => {
-          // alle Einträge müssen sichtbar im Fenster liegen (auch bei kleiner Fensterhöhe, siehe unten)
-          const inView = [...document.querySelectorAll(".lean-item")].filter((el) => {
-            const r = el.getBoundingClientRect();
-            return r.top >= 0 && r.bottom <= window.innerHeight;
-          });
-          return inView.length;
+          // Menü liegt ganz im Fenster (auch bei kleiner Fensterhöhe, siehe unten); passt es nicht, scrollt es in sich
+          const menu = document.querySelector(".lean-palette");
+          const top = menu.offsetParent.getBoundingClientRect().top + menu.offsetTop + (parseFloat(getComputedStyle(menu).translate.split(" ")[1]) || 0);
+          const fits = top >= 0 && top + menu.offsetHeight <= window.innerHeight;
+          const scrolls = menu.scrollHeight <= menu.clientHeight + 1 || getComputedStyle(menu).overflowY === "auto";
+          return fits && scrolls ? menu.querySelectorAll(".lean-item").length : -1;
         });
         await e.getByRole("menuitem", { name: new RegExp(label) }).click();
         await sleep(1000);
@@ -1085,8 +1085,8 @@ async function socketFor(context) {
       await sleep(300);
       const pls = await leanInfo(plsId);
       check(
-        leanItems === 8 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 65 && pls.texts.includes("Grund-\nproblem") && pls.texts.includes("Warum 5") && pls.texts.includes("PLS-Nr.:") && pls.texts.includes("Moderator:"),
-        "Problemlösungsstory wie die Papiervorlage: Kopf mit Moderator/PLS-Nr., 5×Warum-Spalten mit Baum, Maßnahmen-Tabelle (12 Zeilen), Lean-Menü vollständig im Bild",
+        leanItems === 11 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 65 && pls.texts.includes("Grund-\nproblem") && pls.texts.includes("Warum 5") && pls.texts.includes("PLS-Nr.:") && pls.texts.includes("Moderator:"),
+        "Problemlösungsstory wie die Papiervorlage: Kopf mit Moderator/PLS-Nr., 5×Warum-Spalten mit Baum, Maßnahmen-Tabelle (12 Zeilen), Lean-Menü im Bild (scrollt bei wenig Höhe)",
         JSON.stringify({ leanItems, ...pls, texts: pls.texts.length, rel: undefined }),
       );
       // Felder im Uhrzeigersinn: 1 oben links, 2 oben rechts, 3 unten rechts, 4 unten links; Warum-Bereich groß
@@ -1184,12 +1184,114 @@ async function socketFor(context) {
         "Makigami: vier umbenennbare Bahnen, Zeiten, Probleme, Ideen, Kennzahlen und ein verbundenes Beispiel",
         JSON.stringify({ links: mak.links, texts: mak.texts.length }),
       );
-      const plkId = await insertLeanVia("Prozesslandkarte");
-      const plk = await leanInfo(plkId);
+      const pmId = await insertLeanVia("Process Mapping");
+      const pm = await leanInfo(pmId);
+      // Kurven treffen die Karten senkrecht – nicht schräg und nicht über die Karte hinweg
+      const ends = await e.evaluate((fid) => {
+        const all = window.__tb.api.getSceneElements();
+        const byId = new Map(all.map((x) => [x.id, x]));
+        const bad = [];
+        for (const a of all.filter((x) => x.frameId === fid && x.type === "arrow" && x.customData && x.customData.conn && x.customData.conn.style === "curve")) {
+          const n = a.points.length;
+          for (const [b, p, q] of [
+            [a.startBinding, a.points[0], a.points[1]],
+            [a.endBinding, a.points[n - 1], a.points[n - 2]],
+          ]) {
+            const t = b && byId.get(b.elementId);
+            if (!t) continue;
+            const px = a.x + p[0];
+            const py = a.y + p[1];
+            const d = [Math.abs(px - t.x), Math.abs(px - (t.x + t.width)), Math.abs(py - t.y), Math.abs(py - (t.y + t.height))];
+            const side = d.indexOf(Math.min(...d)); // 0 links, 1 rechts, 2 oben, 3 unten
+            const dx = Math.abs(q[0] - p[0]);
+            const dy = Math.abs(q[1] - p[1]);
+            if (side < 2 ? dy > dx * 0.27 : dx > dy * 0.27) bad.push({ side, dx: Math.round(dx), dy: Math.round(dy) });
+          }
+        }
+        return bad;
+      }, pmId);
       check(
-        plk.name === "Prozesslandkarte" && plk.links === 4 && ["Führungsprozesse", "Kernprozesse", "Unterstützungsprozesse", "Anforderungen", "Zufriedenheit", "Herstellung"].every((t) => plk.texts.includes(t)),
-        "Prozesslandkarte: Führungs-, Kern- (verbunden) und Unterstützungsprozesse zwischen Kunde und Kunde",
-        JSON.stringify({ links: plk.links, texts: plk.texts.length }),
+        pm.name === "Process Mapping" && pm.links === 3 && ends.length === 0 && ["Kunde / Anforderer", "Abteilung A", "Lieferant", "Ausführungszeit", "Durchlaufzeit", "Legende", "Kennzahlen", "Summe"].every((t) => pm.texts.includes(t)),
+        "Process Mapping: Abteilungen × Schritte, Zeiten mit Summen, Legende; Beispiel verbunden, Kurven treffen senkrecht",
+        JSON.stringify({ links: pm.links, ends, texts: pm.texts.length }),
+      );
+      // Spalten und Bahnen über die Griffe am ausgewählten Rahmen: der Rest rückt nach, Strg+Z stellt alles her
+      const grid = () =>
+        e.evaluate((fid) => {
+          const all = window.__tb.api.getSceneElements();
+          const f = all.find((x) => x.id === fid);
+          const tag = (g) => all.filter((x) => x.frameId === fid && x.customData && x.customData.g === g);
+          const task = all.find((x) => x.type === "text" && x.originalText === "Angebote einholen");
+          const box = task && all.find((x) => x.id === task.containerId);
+          return {
+            w: Math.round(f.width),
+            h: Math.round(f.height),
+            cols: tag("col").length,
+            lanes: tag("lane").length,
+            nums: tag("num").sort((a, b) => a.x - b.x).map((x) => x.text).join(""),
+            task: box ? Math.round(box.x - f.x) : null,
+            header: all.filter((x) => x.frameId === fid && x.type === "text" && x.text === "Bereich / Supportfunktion").length,
+          };
+        }, pmId);
+      const gr0 = await grid();
+      await e.evaluate((fid) => {
+        const api = window.__tb.api;
+        const f = api.getSceneElements().find((x) => x.id === fid);
+        api.updateScene({ appState: { selectedElementIds: { [fid]: true } } });
+        api.scrollToContent([f], { fitToViewport: true, viewportZoomFactor: 0.8, animate: false });
+      }, pmId);
+      await sleep(400);
+      const handles = await e.locator(".grid-handles button").count();
+      await e.getByRole("button", { name: "Spalte einfügen zwischen Spalte 2 und 3" }).click();
+      await sleep(400);
+      const gr1 = await grid();
+      await e.getByRole("button", { name: "Bahn 5 entfernen" }).click();
+      await sleep(400);
+      const gr2 = await grid();
+      await e.keyboard.press("Control+z");
+      await sleep(300);
+      await e.keyboard.press("Control+z");
+      await sleep(400);
+      const gr3 = await grid();
+      check(
+        handles === 28 && gr1.cols === 9 && gr1.nums === "123456789" && gr1.w === gr0.w + 240 && gr1.task === gr0.task + 240 && gr1.header === 1 && gr2.lanes === 4 && gr2.h === gr0.h - 200 && JSON.stringify(gr3) === JSON.stringify(gr0),
+        "Process Mapping: Spalte per + einfügen (Rest rückt nach, Nummern zählen neu), Bahn per − entfernen, Strg+Z stellt alles her",
+        JSON.stringify({ handles, gr0, gr1, gr2, gr3 }),
+      );
+
+      // IT-Architektur: OSI-Referenzmodell, Beispiel mit Flussdiagramm-Formen, Data Lakehouse
+      const archInfo = (fid) =>
+        e.evaluate((id) => {
+          const api = window.__tb.api;
+          const kids = api.getSceneElements().filter((x) => x.frameId === id);
+          const files = api.getFiles();
+          const imgs = kids.filter((x) => x.type === "image");
+          const kinds = new Set(kids.filter((x) => x.customData && x.customData.tb === "flow").map((x) => x.customData.kind));
+          return {
+            name: api.getSceneElements().find((x) => x.id === id).name,
+            layers: kids.filter((x) => x.type === "text" && /^[1-7] {2}\S/.test(x.text)).map((x) => x.text.slice(3)),
+            imgs: imgs.length,
+            loaded: imgs.filter((x) => files[x.fileId] && files[x.fileId].dataURL.startsWith("data:image/svg")).length,
+            cols: kids.filter((x) => x.customData && x.customData.g === "col").length,
+            links: kids.filter((x) => x.type === "arrow" && x.startBinding && x.endBinding && x.customData.conn).length,
+            person: kinds.has("person"),
+            db: kinds.has("database"),
+            texts: kids.filter((x) => x.type === "text").map((x) => x.text),
+          };
+        }, fid);
+      const osi = await archInfo(await insertLeanVia("OSI-Referenzmodell"));
+      check(
+        osi.name === "OSI-Referenzmodell" && osi.layers.length === 7 && osi.layers.includes("Transportschicht") && osi.imgs === 7 && osi.loaded === 7 && osi.cols === 4 && osi.texts.includes("TCP/IP-Modell"),
+        "OSI-Referenzmodell: 7 Schichten mit Symbolen und Bedeutung, Spalten für eure Systeme, TCP/IP-Zuordnung",
+        JSON.stringify({ ...osi, texts: osi.texts.length }),
+      );
+      const osib = await archInfo(await insertLeanVia("OSI-Beispiel"));
+      check(osib.name === "OSI-Beispiel" && osib.person && osib.db && osib.links >= 10 && osib.imgs === 7, "OSI-Beispiel: Mensch, Datenbank und der Weg durch die Schichten als verbundene Flussdiagramm-Formen", JSON.stringify({ ...osib, texts: osib.texts.length }));
+      const lake = await archInfo(await insertLeanVia("Data Lakehouse"));
+      check(
+        lake.name === "Data Lakehouse" && lake.layers.length === 7 && ["Bronze", "Silber", "Gold"].every((w) => lake.layers.some((t) => t.startsWith(w))) && lake.cols === 4 && lake.person && lake.db && lake.links >= 15,
+        "Data Lakehouse: Quellen bis Nutzung in Schichten (Bronze, Silber, Gold), Domänen als Spalten, Beispiel verbunden",
+        JSON.stringify({ ...lake, texts: lake.texts.length }),
       );
       const dmId = await insertLeanVia("DMAIC");
       const dm = await leanInfo(dmId);
@@ -1306,6 +1408,7 @@ async function socketFor(context) {
         await e.mouse.up();
         await sleep(300);
         const pickItems = await e.locator(".connect-pick .pick-item").count();
+        const pickPerson = await e.locator(".connect-pick").getByRole("menuitem", { name: "Mensch" }).count();
         await e.locator(".connect-pick").getByRole("menuitem", { name: "Entscheidung" }).click();
         await sleep(500);
         const picked = await e.evaluate(() => {
@@ -1314,7 +1417,7 @@ async function socketFor(context) {
           const arrow = d && all.find((x) => x.type === "arrow" && x.endBinding && x.endBinding.elementId === d.id);
           return { diamond: !!d, bound: !!arrow, start: arrow && all.find((x) => x.id === arrow.startBinding?.elementId)?.type };
         });
-        check(pickItems === 10 && picked.diamond && picked.bound && picked.start === "rectangle", "Pfeil ins Leere: Formauswahl, gewählte Raute wird angelegt und verbunden", JSON.stringify({ pickItems, ...picked }));
+        check(pickItems === 11 && pickPerson === 1 && picked.diamond && picked.bound && picked.start === "rectangle", "Pfeil ins Leere: Formauswahl (mit Mensch), gewählte Raute wird angelegt und verbunden", JSON.stringify({ pickItems, pickPerson, ...picked }));
         // Escape schließt die Auswahl, ohne etwas anzulegen
         const before = (await scene()).length;
         const d2 = await e.locator(".connect-dot").nth(2).boundingBox();
@@ -1356,6 +1459,35 @@ async function socketFor(context) {
           ln.style === "elbow" && ln.orth && ln.n >= 3 && ln.round === null && ln.stroke === "dotted" && ln.width === 4 && ln.start === "arrow" && ln.end === "circle",
           "Linien-Optionen: rechtwinklig, gepunktet, dick, Spitzen wählen und Richtung umkehren",
           JSON.stringify(ln),
+        );
+        // Neue Verbindung aus der Raute übernimmt das Aussehen ihrer bisherigen (Linie bleibt Linie, Pfeil bleibt Pfeil)
+        const diamondId = await e.evaluate(() => {
+          const api = window.__tb.api;
+          const d = api.getSceneElements().filter((x) => x.type === "diamond").pop();
+          api.updateScene({ appState: { selectedElementIds: { [d.id]: true }, selectedGroupIds: {} } });
+          api.scrollToContent([d], { fitToViewport: true, viewportZoomFactor: 0.3, animate: false });
+          return d.id;
+        });
+        await sleep(400);
+        const dd = await e.locator(".connect-dot").nth(2).boundingBox();
+        await e.mouse.move(dd.x + 12, dd.y + 12);
+        await e.mouse.down();
+        await e.mouse.move(dd.x + 30, dd.y + 200, { steps: 8 });
+        await e.mouse.up();
+        await sleep(300);
+        await e.locator(".connect-pick").getByRole("menuitem", { name: "Prozess", exact: true }).click();
+        await sleep(500);
+        const inherited = await e.evaluate(
+          ([did, old]) => {
+            const a = window.__tb.api.getSceneElements().find((x) => x.type === "arrow" && x.id !== old && x.startBinding && x.startBinding.elementId === did);
+            return a ? { style: a.customData.conn.style, stroke: a.strokeStyle, width: a.strokeWidth, start: a.startArrowhead, end: a.endArrowhead } : null;
+          },
+          [diamondId, arrowId],
+        );
+        check(
+          !!inherited && inherited.style === "elbow" && inherited.stroke === "dotted" && inherited.width === 4 && inherited.start === ln.start && inherited.end === ln.end,
+          "Neue Verbindung übernimmt Linienart, Strich und Spitzen der bisherigen Verbindung",
+          JSON.stringify(inherited),
         );
 
         // „Alles anzeigen“ neben dem Zoom

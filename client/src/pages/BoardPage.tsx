@@ -35,6 +35,7 @@ import { insertVsmSymbol, insertVsmTemplate } from "../tools/vsm";
 import { insertLean } from "../tools/lean";
 import { connectElements } from "../tools/connectors";
 import { useLeanFrames } from "../board/useLeanFrames";
+import { GridHandles } from "../board/GridHandles";
 import { TableHandles } from "../board/TableHandles";
 import { ZoomFit } from "../board/ZoomFit";
 
@@ -299,6 +300,7 @@ export default function BoardPage() {
         <PresenceTags api={excalidraw} />
         {editable && <ConnectHandles api={excalidraw} />}
         {editable && <TableHandles api={excalidraw} />}
+        {editable && <GridHandles api={excalidraw} />}
         <ZoomFit api={excalidraw} />
         {editable && <SnapPoints api={excalidraw} />}
         <ReactionLayer api={collab.loaded ? excalidraw : null} wrapperRef={wrapperRef} meId={me.id} hoverAdd={!editable} onReact={collab.react} />

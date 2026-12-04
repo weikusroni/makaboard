@@ -1,10 +1,14 @@
-import { CaptureUpdateAction, convertToExcalidrawElements, FONT_FAMILY, newElementWith } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { BinaryFileData, DataURL, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { buildConnector, linkEnds } from "./connectors";
 import { boardFontsReady } from "./fonts";
+import { lakehouse, osi } from "./lean/architecture";
+import { ACCENT, ACCENT_SOFT, BOLD, Builder, CARD, CAUSE, FIELD, HEAD, header, INK, LINE, MUTED, PROBLEM, type Layout, type TemplateFile } from "./lean/builder";
+import { processMap } from "./lean/processmap";
 import { randomId, viewportCenter } from "./scene";
+import { wrapToWidth } from "./textwrap";
 import { buildTable, layoutTable } from "./table";
 
 /**
@@ -16,185 +20,24 @@ import { buildTable, layoutTable } from "./table";
  */
 
 type El = ExcalidrawElement;
-type Skeleton = Parameters<typeof convertToExcalidrawElements>[0] extends readonly (infer T)[] | null | undefined ? T : never;
 
-export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "dmaic" | "makigami" | "prozesslandkarte" | "n5w" | "ishikawa";
+export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "dmaic" | "makigami" | "processmap" | "osi" | "osi-beispiel" | "lakehouse" | "n5w" | "ishikawa";
 
-export const LEAN_ITEMS: { kind: LeanKind; label: string; hint: string }[] = [
-  { kind: "pls-n5w", label: "Problemlösungsstory mit N5W-Baum", hint: "PLS mit 5×Warum" },
-  { kind: "pls-ishikawa", label: "Problemlösungsstory mit Ishikawa", hint: "PLS mit 6M-Fischgräte" },
-  { kind: "kata", label: "Kata-Storyboard", hint: "Ziel, Ist, Hindernisse, Coaching-Fragen" },
-  { kind: "dmaic", label: "DMAIC", hint: "Hypothese, messen, analysieren, verbessern, kontrollieren – in Runden" },
-  { kind: "makigami", label: "Makigami", hint: "Schwimmbahnen je Stelle, Zeiten, Probleme, Ideen" },
-  { kind: "prozesslandkarte", label: "Prozesslandkarte", hint: "Führungs-, Kern- und Unterstützungsprozesse" },
-  { kind: "n5w", label: "N5W-Baum", hint: "einzeln" },
-  { kind: "ishikawa", label: "Ishikawa-Diagramm", hint: "einzeln" },
+export type LeanGroup = "lean" | "it" | "single";
+
+export const LEAN_ITEMS: { kind: LeanKind; label: string; hint: string; group: LeanGroup }[] = [
+  { kind: "pls-n5w", label: "Problemlösungsstory mit N5W-Baum", hint: "PLS mit 5×Warum", group: "lean" },
+  { kind: "pls-ishikawa", label: "Problemlösungsstory mit Ishikawa", hint: "PLS mit 6M-Fischgräte", group: "lean" },
+  { kind: "kata", label: "Kata-Storyboard", hint: "Ziel, Ist, Hindernisse, Coaching-Fragen", group: "lean" },
+  { kind: "dmaic", label: "DMAIC", hint: "Hypothese, messen, analysieren, verbessern, kontrollieren – in Runden", group: "lean" },
+  { kind: "processmap", label: "Process Mapping", hint: "Abteilungen × Schritte, Ausführungs- und Durchlaufzeit", group: "lean" },
+  { kind: "makigami", label: "Makigami", hint: "Schwimmbahnen je Stelle, Zeiten, Probleme, Ideen", group: "lean" },
+  { kind: "osi", label: "OSI-Referenzmodell", hint: "7 Schichten, Spalten für eure Systeme", group: "it" },
+  { kind: "osi-beispiel", label: "OSI-Beispiel: Web-App mit Datenbank", hint: "ausgefüllt mit Flussdiagramm-Formen", group: "it" },
+  { kind: "lakehouse", label: "Data Lakehouse", hint: "Referenzmodell mit Bronze, Silber, Gold – Beispiel", group: "it" },
+  { kind: "n5w", label: "N5W-Baum", hint: "einzeln", group: "single" },
+  { kind: "ishikawa", label: "Ishikawa-Diagramm", hint: "einzeln", group: "single" },
 ];
-
-const INK = "#232427";
-const MUTED = "#6b6f76";
-const LINE = "#b9b6ab";
-const FIELD = "#ffffff";
-const HEAD = "#f3f0e6";
-const PROBLEM = "#ffe3e3";
-const CAUSE = "#fff3bf";
-const CARD = "#fff9db";
-const FONT = FONT_FAMILY.Nunito;
-const BOLD = 101; // Nunito fett (eigene Schriftvariante, siehe textstyle.ts)
-const ACCENT = "#d9480f";
-const ACCENT_SOFT = "#fff4e6";
-
-type LinkStyle = "branch" | "straight" | "curve";
-
-/** Sammelt Baupläne; gesperrt = Hintergrund der Vorlage. */
-class Builder {
-  readonly skeletons: Skeleton[] = [];
-  readonly locked = new Set<string>();
-  readonly links: [string, string, LinkStyle][] = [];
-
-  private add(s: Record<string, unknown>, locked: boolean): string {
-    const id = randomId();
-    this.skeletons.push({ id, roughness: 0, ...s } as Skeleton);
-    if (locked) this.locked.add(id);
-    return id;
-  }
-
-  /** Feld: Fläche mit Rand (gesperrt). */
-  field(x: number, y: number, w: number, h: number, opts: { bg?: string; dashed?: boolean; stroke?: string; width?: number } = {}) {
-    return this.add(
-      {
-        type: "rectangle",
-        x,
-        y,
-        width: w,
-        height: h,
-        strokeColor: opts.stroke ?? LINE,
-        backgroundColor: opts.bg ?? FIELD,
-        fillStyle: "solid",
-        strokeWidth: opts.width ?? 1,
-        strokeStyle: opts.dashed ? "dashed" : "solid",
-        roundness: null,
-      },
-      true,
-    );
-  }
-
-  /** Gesperrtes Feld mit mittig gesetztem Text (z. B. Spaltenköpfe, Pfeilköpfe). */
-  label(x: number, y: number, w: number, h: number, text: string, opts: { bg?: string; stroke?: string; color?: string; size?: number; bold?: boolean; round?: boolean } = {}) {
-    return this.add(
-      {
-        type: "rectangle",
-        x,
-        y,
-        width: w,
-        height: h,
-        strokeColor: opts.stroke ?? "transparent",
-        backgroundColor: opts.bg ?? "transparent",
-        fillStyle: "solid",
-        strokeWidth: 1,
-        roundness: opts.round ? { type: 3 } : null,
-        label: { text, fontSize: opts.size ?? 16, fontFamily: opts.bold ? BOLD : FONT, strokeColor: opts.color ?? INK },
-      },
-      true,
-    );
-  }
-
-  /** Geschlossene Fläche aus Punkten (gesperrt), z. B. Chevrons. */
-  poly(x: number, y: number, pts: [number, number][], opts: { bg?: string; stroke?: string } = {}) {
-    const all = [...pts, pts[0]!];
-    const xs = all.map(([px]) => px);
-    const ys = all.map(([, py]) => py);
-    return this.add(
-      {
-        type: "line",
-        x: x + pts[0]![0],
-        y: y + pts[0]![1],
-        // Maße aus den Punkten – sonst stimmen Auswahlrahmen, Export und Rahmen-Zugehörigkeit nicht
-        width: Math.max(...xs) - Math.min(...xs),
-        height: Math.max(...ys) - Math.min(...ys),
-        points: all.map(([px, py]) => [px - pts[0]![0], py - pts[0]![1]]),
-        strokeColor: opts.stroke ?? INK,
-        backgroundColor: opts.bg ?? "transparent",
-        fillStyle: "solid",
-        strokeWidth: 1,
-        roundness: null,
-      },
-      true,
-    );
-  }
-
-  /** Waagerechte Linie (gesperrt), z. B. Schreiblinie oder Abschnittsstrich. */
-  hline(x: number, y: number, w: number, opts: { color?: string; width?: number } = {}) {
-    return this.add({ type: "line", x, y, width: w, height: 0, points: [[0, 0], [w, 0]], strokeColor: opts.color ?? "#d6d3c9", strokeWidth: opts.width ?? 1, roundness: null }, true);
-  }
-
-  /** Text; gesperrt = Überschrift/Hilfe, sonst zum Ausfüllen. */
-  text(x: number, y: number, value: string, opts: { size?: number; color?: string; locked?: boolean; bold?: boolean; wrap?: number } = {}) {
-    return this.add(
-      {
-        type: "text",
-        x,
-        y,
-        text: value,
-        fontSize: opts.size ?? 16,
-        fontFamily: opts.bold ? BOLD : FONT,
-        strokeColor: opts.color ?? INK,
-        textAlign: "left",
-        // feste Breite: längere Einträge brechen um, statt unter das Nachbarfeld zu laufen
-        ...(opts.wrap ? { customData: { wrapW: opts.wrap } } : {}),
-      },
-      opts.locked ?? true,
-    );
-  }
-
-  /** Feld mit Überschrift und Hilfstext; gibt die Oberkante des freien Bereichs zurück. */
-  section(x: number, y: number, w: number, h: number, title: string, hint?: string, opts: { bg?: string; size?: number } = {}) {
-    this.field(x, y, w, h, { bg: opts.bg });
-    this.text(x + 20, y + 16, title, { size: opts.size ?? 22 });
-    let top = y + 16 + (opts.size ?? 22) * 1.35 + 6;
-    if (hint) {
-      this.text(x + 20, top, hint, { size: 14, color: MUTED });
-      top += hint.split("\n").length * 14 * 1.35 + 10;
-    }
-    return top;
-  }
-
-  /** Kästchen mit Text (frei: verschieben, verbinden, lostippen). */
-  box(x: number, y: number, w: number, h: number, label: string, bg = FIELD, size = 16) {
-    return this.add(
-      {
-        type: "rectangle",
-        x,
-        y,
-        width: w,
-        height: h,
-        strokeColor: INK,
-        backgroundColor: bg,
-        fillStyle: "solid",
-        strokeWidth: 2,
-        roundness: { type: 3 },
-        label: { text: label, fontSize: size, fontFamily: FONT, strokeColor: INK },
-      },
-      false,
-    );
-  }
-
-  line(x: number, y: number, dx: number, dy: number, width = 2) {
-    return this.add({ type: "line", x, y, width: Math.abs(dx), height: Math.abs(dy), points: [[0, 0], [dx, dy]], strokeColor: INK, strokeWidth: width, roundness: null }, true);
-  }
-
-  /** Gesperrter Pfeil entlang von Punkten (relativ zu x/y). */
-  arrow(x: number, y: number, pts: [number, number][], opts: { color?: string; width?: number } = {}) {
-    return this.add(
-      { type: "arrow", x, y, points: pts, strokeColor: opts.color ?? INK, strokeWidth: opts.width ?? 3, roundness: null, startArrowhead: null, endArrowhead: "triangle" },
-      true,
-    );
-  }
-
-  link(from: string, to: string, style: LinkStyle = "branch") {
-    this.links.push([from, to, style]);
-  }
-}
 
 /* ---------- Ursachen-Werkzeuge ---------- */
 
@@ -240,26 +83,6 @@ function ishikawa(b: Builder, x: number, y: number, w: number, h: number) {
 
 /* ---------- Vorlagen ---------- */
 
-interface Layout {
-  name: string;
-  width: number;
-  height: number;
-  build: (b: Builder, x: number, y: number) => El[];
-}
-
-/** Kopfzeile mit Titel und Eintragsfeldern. */
-function header(b: Builder, x: number, y: number, title: string, fields: [string, number, string][], h = 110) {
-  const titleW = 560;
-  b.field(x, y, titleW, h, { bg: HEAD });
-  b.text(x + 24, y + 26, title, { size: 34 });
-  let fx = x + titleW;
-  for (const [label, fw, placeholder] of fields) {
-    b.field(fx, y, fw, h, { bg: HEAD });
-    b.text(fx + 16, y + 14, label, { size: 14, color: MUTED });
-    b.text(fx + 16, y + 48, placeholder, { size: 20, locked: false, wrap: fw - 32 });
-    fx += fw;
-  }
-}
 
 /**
  * Problemlösungs-Story (PLS) wie die Papiervorlage (Hochformat, B1-Verhältnis):
@@ -462,6 +285,7 @@ function makigami(): Layout {
   const LW = 220;
   return {
     name: "Makigami",
+    grid: { lanes: true },
     width: W,
     height: HH + NOTE + LANES.length * LANE + ROWS.length * ROW + KPI,
     build: (b, x, y) => {
@@ -471,14 +295,14 @@ function makigami(): Layout {
       b.text(
         x + 20,
         yy + 14,
-        "Ablauf von links nach rechts: jeden Schritt als Kästchen in die Bahn der Stelle, die ihn ausführt, und mit Pfeilen verbinden (Punkt am Kästchen ziehen).\nDarunter je Schritt Zeiten, Probleme und Ideen. Bahnen umbenennen: Namen anklicken und lostippen.",
+        "Ablauf von links nach rechts: jeden Schritt als Kästchen in die Bahn der Stelle, die ihn ausführt, und mit Pfeilen verbinden (Punkt am Kästchen ziehen).\nDarunter je Schritt Zeiten, Probleme und Ideen. Bahnen umbenennen: Namen anklicken und lostippen. Bahnen einfügen/entfernen: Rahmen anklicken (Name oben), dann + / − links.",
         { size: 15, color: MUTED },
       );
       yy += NOTE;
       const lanes: number[] = [];
       for (const name of LANES) {
-        b.field(x, yy, LW, LANE, { bg: HEAD });
-        b.text(x + 18, yy + LANE / 2 - 14, name, { size: 20, locked: false });
+        b.field(x, yy, LW, LANE, { bg: HEAD, data: { g: "lane" } });
+        b.text(x + 18, yy + LANE / 2 - 14, name, { size: 20, locked: false, data: { ph: "Stelle" } });
         b.field(x + LW, yy, W - LW, LANE);
         lanes.push(yy);
         yy += LANE;
@@ -505,56 +329,6 @@ function makigami(): Layout {
       const s1 = b.box(x + LW + 60, lanes[0]! + LANE / 2 - bh / 2, bw, bh, "Auftrag\nerteilen", CARD);
       const s2 = b.box(x + LW + 340, lanes[1]! + LANE / 2 - bh / 2, bw, bh, "Prozessschritt", CARD);
       b.link(s1, s2, "curve");
-      return [];
-    },
-  };
-}
-
-/** Prozesslandkarte: Führungs-, Kern- und Unterstützungsprozesse zwischen Kundenanforderung und Kundenzufriedenheit. */
-function prozesslandkarte(): Layout {
-  const W = 2400;
-  const HH = 110;
-  const BAND = 280;
-  const CORE = 380;
-  const CW = 240;
-  return {
-    name: "Prozesslandkarte",
-    width: W,
-    height: HH + 2 * BAND + CORE,
-    build: (b, x, y) => {
-      header(b, x, y, "Prozesslandkarte", [["Bereich / Unternehmen", 900, "Bereich eintragen"], ["Verantwortlich", 400, "Name"], ["Stand", 540, "TT.MM.JJJJ"]]);
-      const top = y + HH;
-      const total = 2 * BAND + CORE;
-      // Kunde links und rechts über die ganze Höhe
-      for (const [cx, title, sub] of [
-        [x, "Kunde", "Anforderungen"],
-        [x + W - CW, "Kunde", "Zufriedenheit"],
-      ] as [number, string, string][]) {
-        b.field(cx, top, CW, total, { bg: HEAD });
-        b.text(cx + 24, top + total / 2 - 40, title, { size: 28 });
-        b.text(cx + 24, top + total / 2 + 4, sub, { size: 18, color: MUTED });
-      }
-      const mx = x + CW;
-      const mw = W - 2 * CW;
-      const boxes = (yTop: number, h: number, names: string[], fill: string, linked: boolean) => {
-        const gap = linked ? 56 : 28;
-        const bw = Math.min(280, (mw - 48 - gap * (names.length - 1)) / names.length);
-        const bh = linked ? 110 : 90;
-        const start = mx + (mw - (bw * names.length + gap * (names.length - 1))) / 2;
-        const by = yTop + (h - bh) / 2 + 20;
-        let prev: string | null = null;
-        names.forEach((n, i) => {
-          const id = b.box(start + i * (bw + gap), by, bw, bh, n, fill);
-          if (linked && prev) b.link(prev, id, "straight");
-          prev = id;
-        });
-      };
-      b.section(mx, top, mw, BAND, "Führungsprozesse", "Steuern und ausrichten: Ziele, Strategie, Bewertung");
-      boxes(top, BAND, ["Strategie und Ziele", "Kennzahlen und Bewertung", "Verbesserung (KVP)"], "#e7f5ff", false);
-      b.section(mx, top + BAND, mw, CORE, "Kernprozesse", "Wertschöpfung für den Kunden – von der Anforderung bis zur Lieferung. Kästchen anklicken und lostippen, neue über den Punkt am Kästchen.");
-      boxes(top + BAND, CORE, ["Anfrage und Angebot", "Planung", "Beschaffung", "Herstellung", "Auslieferung"], CAUSE, true);
-      b.section(mx, top + BAND + CORE, mw, BAND, "Unterstützungsprozesse", "Ermöglichen die Kernprozesse");
-      boxes(top + BAND + CORE, BAND, ["Personal", "Einkauf", "Instandhaltung", "IT", "Qualität"], "#ebfbee", false);
       return [];
     },
   };
@@ -642,15 +416,21 @@ function layoutOf(kind: LeanKind): Layout {
       return dmaic();
     case "makigami":
       return makigami();
-    case "prozesslandkarte":
-      return prozesslandkarte();
+    case "processmap":
+      return processMap();
+    case "osi":
+      return osi(false);
+    case "osi-beispiel":
+      return osi(true);
+    case "lakehouse":
+      return lakehouse();
     default:
       return single(kind);
   }
 }
 
 /** Fertige Elemente einer Vorlage (ohne Einfügen). */
-export function buildLean(kind: LeanKind, x: number, y: number, existing: readonly El[] = []): { elements: El[]; frameId: string | null } {
+export function buildLean(kind: LeanKind, x: number, y: number, existing: readonly El[] = []): { elements: El[]; frameId: string | null; files: TemplateFile[] } {
   const layout = layoutOf(kind);
   const b = new Builder();
   const extra = layout.build(b, x, y);
@@ -664,20 +444,34 @@ export function buildLean(kind: LeanKind, x: number, y: number, existing: readon
       customData: {
         ...((el.customData as Record<string, unknown> | undefined) ?? {}),
         tb: (el.customData as { tb?: string } | undefined)?.tb ?? "lean",
-        kind,
+        // Flussdiagramm-Formen behalten ihre Art (kind = Form), Vorlagenteile bekommen die Vorlage
+        ...((el.customData as { kind?: string } | undefined)?.kind ? {} : { kind }),
         ...(frameId ? { tpl: frameId } : {}),
         // gesperrte Teile folgen dem Rahmen (Excalidraw verschiebt gesperrte Elemente nicht mit)
         ...(locked && frameId ? { off: [Math.round((el.x - x) * 100) / 100, Math.round((el.y - y) * 100) / 100] } : {}),
       },
     }) as El;
 
-  const converted = convertToExcalidrawElements(b.skeletons, { regenerateIds: false });
+  const converted = convertToExcalidrawElements(b.skeletons, { regenerateIds: false }).map((el) => {
+    // Flussdiagramm-Formen aus mehreren Teilen zusammenhalten
+    const group = b.groups.get(el.type === "text" && el.containerId ? el.containerId : el.id);
+    return group ? ({ ...el, groupIds: [group] } as El) : el;
+  });
   // gebundene Texte erben die Sperre ihres Containers
   const lockedIds = new Set(b.locked);
   for (const el of converted) if (el.type === "text" && el.containerId && lockedIds.has(el.containerId)) lockedIds.add(el.id);
   const sized = converted.map((el) => {
-    const wrapW = (el.customData as { wrapW?: number } | undefined)?.wrapW;
-    return el.type === "text" && wrapW ? ({ ...el, width: wrapW, autoResize: false } as El) : el;
+    const data = el.customData as { wrapW?: number; rot?: [number, number, number] } | undefined;
+    // senkrechter Text: um seine Mitte gedreht an die gewünschte Stelle
+    if (el.type === "text" && data?.rot) return { ...el, x: data.rot[0] - el.width / 2, y: data.rot[1] - el.height / 2, angle: data.rot[2] } as El;
+    if (el.type !== "text" || !data?.wrapW) return el;
+    // feste Breite: Zeilen hier umbrechen (Excalidraw bricht erst beim Bearbeiten um)
+    const t = el as El & { text: string; originalText: string; fontSize: number; fontFamily: number; lineHeight: number; textAlign: string };
+    const text = wrapToWidth(t.originalText ?? t.text, t.fontSize, t.fontFamily, data.wrapW);
+    const lines = text.split("\n").length;
+    // Excalidraw setzt zentrierten/rechtsbündigen Text um die halbe/ganze Textbreite nach links – zurück an x
+    const x0 = t.textAlign === "center" ? el.x + el.width / 2 : t.textAlign === "right" ? el.x + el.width : el.x;
+    return { ...el, x: x0, text, width: data.wrapW, height: lines * t.fontSize * (t.lineHeight || 1.25), autoResize: false } as El;
   });
   // Vorlagen-Tabellen füllen immer ihr Feld: Lage als Anteil der Rahmengröße merken (slot)
   const cells = extra.filter((el) => el.type === "rectangle");
@@ -706,8 +500,9 @@ export function buildLean(kind: LeanKind, x: number, y: number, existing: readon
 
   // Verbinder im N5W-Baum
   const byId = new Map<string, El>([...existing, ...elements].map((el) => [el.id, el]));
-  for (const [from, to, style] of b.links) {
-    const arrow = buildConnector(byId, from, to, { s: [1, 0.5], e: [0, 0.5], style, head: style !== "branch" });
+  for (const [from, to, style, head] of b.links) {
+    const sideways = style === "branch";
+    const arrow = buildConnector(byId, from, to, { s: sideways ? [1, 0.5] : "auto", e: sideways ? [0, 0.5] : "auto", style, head });
     if (!arrow) continue;
     const tagged = tag(arrow, false);
     elements = [...linkEnds(elements, tagged), tagged];
@@ -718,9 +513,10 @@ export function buildLean(kind: LeanKind, x: number, y: number, existing: readon
     const [frame] = convertToExcalidrawElements([{ type: "frame", id: frameId, x, y, width: layout.width, height: layout.height, name: layout.name, children: [] } as never], {
       regenerateIds: false,
     });
-    elements.push({ ...frame!, customData: { tb: "lean", kind, role: "frame", size: [layout.width, layout.height] } } as El);
+    // Excalidraw setzt Rahmen ohne Kinder bei x/y = 0 um 10 px versetzt – Lage und Größe fest vorgeben
+    elements.push({ ...frame!, x, y, width: layout.width, height: layout.height, customData: { tb: "lean", kind, role: "frame", size: [layout.width, layout.height], ...(layout.grid ? { grid: layout.grid } : {}) } } as El);
   }
-  return { elements, frameId };
+  return { elements, frameId, files: [...b.files.values()] };
 }
 
 /** Vorlage in der Bildmitte (oder an einem Punkt) einfügen, auswählen und ganz zeigen. */
@@ -736,7 +532,8 @@ export async function insertLean(api: ExcalidrawImperativeAPI, kind: LeanKind, a
   const x = Math.round(c.x - layout.width / 2);
   const y = Math.round(c.y - layout.height / 2);
   const current = api.getSceneElementsIncludingDeleted();
-  const { elements, frameId } = buildLean(kind, x, y, current);
+  const { elements, frameId, files } = buildLean(kind, x, y, current);
+  if (files.length) api.addFiles(files.map((f) => ({ ...f, dataURL: f.dataURL as DataURL, created: Date.now() }) as BinaryFileData));
   const select = frameId ? [frameId] : elements.filter((el) => !el.locked && el.type !== "text").map((el) => el.id);
   api.updateScene({
     elements: [...current, ...elements],
@@ -794,6 +591,9 @@ function scaleContent(frame: El, from: Box, all: readonly El[], patch: (el: El, 
       } else if (el.type === "line" || el.type === "arrow") {
         const pts = (el as unknown as { points: [number, number][] }).points.map(([px, py]) => [px * sx, py * sy]);
         patch(el, { x, y, points: pts, width: el.width * sx, height: el.height * sy });
+      } else if (el.angle) {
+        // gedreht (senkrechter Text): um die Mitte verschieben
+        patch(el, { x: mapX(el.x + el.width / 2) - el.width / 2, y: mapY(el.y + el.height / 2) - el.height / 2 });
       } else {
         patch(el, { x, y });
       }
@@ -1044,7 +844,23 @@ function fitTables(frame: El, view: readonly El[], patch: (el: El, p: Record<str
 
 /* ---------- Vorschaubilder für das Menü ---------- */
 
-type Sk = { type: string; x?: number; y?: number; width?: number; height?: number; points?: [number, number][]; strokeColor?: string; backgroundColor?: string; strokeStyle?: string; text?: string; fontSize?: number; fontFamily?: number; label?: { text?: string; fontSize?: number; fontFamily?: number; strokeColor?: string } };
+type Sk = {
+  type: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  points?: [number, number][];
+  strokeColor?: string;
+  backgroundColor?: string;
+  strokeStyle?: string;
+  text?: string;
+  fontSize?: number;
+  fontFamily?: number;
+  fileId?: string;
+  customData?: { rot?: [number, number, number] };
+  label?: { text?: string; fontSize?: number; fontFamily?: number; strokeColor?: string };
+};
 
 const previewCache = new Map<LeanKind, string>();
 const col = (c: string | undefined, fallback: string) => (!c || c === "transparent" ? fallback : c);
@@ -1081,7 +897,10 @@ export function leanPreview(kind: LeanKind): string {
       const pts = (raw.points ?? []).map(([px, py]) => `${(x + px).toFixed(1)},${(y + py).toFixed(1)}`).join(" ");
       const fill = col(raw.backgroundColor, "none");
       out.push(`<polyline points="${pts}" fill="${fill}" stroke="${col(raw.strokeColor, INK)}" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`);
-    } else if (raw.type === "text" && raw.text) {
+    } else if (raw.type === "image" && raw.fileId) {
+      const file = b.files.get(raw.fileId);
+      if (file) out.push(`<image href="${file.dataURL}" x="${x}" y="${y}" width="${raw.width ?? 0}" height="${raw.height ?? 0}"/>`);
+    } else if (raw.type === "text" && raw.text && !raw.customData?.rot) {
       bar(x, y, raw.text, raw.fontSize ?? 16, col(raw.strokeColor, INK), raw.fontFamily === BOLD || (raw.fontSize ?? 16) >= 26);
     }
   }

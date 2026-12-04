@@ -36,7 +36,7 @@ function handEdited(state: AppState): string | null {
  * Andockpunkt (oder automatisch an die passende Seite) setzen. Ein verschobener Mittelpunkt wird als
  * Biegung gemerkt, damit sie beim Verschieben der Formen erhalten bleibt.
  */
-function afterArrowEdit(api: ExcalidrawImperativeAPI, arrowId: string, ends: ("s" | "e")[], middleMoved: boolean) {
+function afterArrowEdit(api: ExcalidrawImperativeAPI, arrowId: string, ends: ("s" | "e")[], middleMoved: boolean | number) {
   const all = api.getSceneElementsIncludingDeleted();
   const byId = new Map(all.filter((el) => !el.isDeleted).map((el) => [el.id, el]));
   const arrow = byId.get(arrowId) as Linear | undefined;
@@ -60,12 +60,19 @@ function afterArrowEdit(api: ExcalidrawImperativeAPI, arrowId: string, ends: ("s
     const binding = which === "s" ? arrow.startBinding : arrow.endBinding;
     if (!binding || !isAnchorable(byId.get(binding.elementId))) next[which] = null;
   }
-  if (middleMoved && next.style !== "branch") {
-    if (arrow.points.length === 3) {
-      const [p0, m, p3] = arrow.points.map(([px, py]) => ({ x: arrow.x + px, y: arrow.y + py }));
+  if (middleMoved !== false && next.style !== "branch") {
+    const abs = arrow.points.map(([px, py]) => ({ x: arrow.x + px, y: arrow.y + py }));
+    const p0 = abs[0]!;
+    const p3 = abs[abs.length - 1]!;
+    const curveLike = !prev || !prev.style || prev.style === "curve" || prev.style === "straight";
+    if (abs.length === 3) {
       next.style = "curve";
-      next.bend = bendOf(p0!, m!, p3!);
-    } else if (arrow.points.length > 3) next.style = "manual";
+      next.bend = bendOf(p0, abs[1]!, p3);
+    } else if (abs.length > 3 && curveLike && typeof middleMoved === "number") {
+      // ein Punkt einer (abgetasteten) Kurve gezogen: als Biegung merken – die Enden bleiben senkrecht an den Formen
+      next.style = "curve";
+      next.bend = bendOf(p0, abs[middleMoved]!, p3);
+    } else if (abs.length > 3) next.style = "manual";
   }
   const keep = next.s || next.e ? next : null;
   if (!keep && !prev) return;
@@ -91,7 +98,7 @@ export function useConnectors(api: ExcalidrawImperativeAPI | null, editable: boo
       if (applying) return;
       // 1) Pfeil fertig gezeichnet?
       const nowDrawing = state.newElement?.type === "arrow" && !state.multiElement ? state.newElement.id : null;
-      const edits: [string, ("s" | "e")[], boolean][] = [];
+      const edits: [string, ("s" | "e")[], boolean | number][] = [];
       if (drawing && !nowDrawing && !state.multiElement) {
         edits.push([drawing, ["s", "e"], false]);
         drawing = null;
@@ -110,7 +117,9 @@ export function useConnectors(api: ExcalidrawImperativeAPI | null, editable: boo
         const ends: ("s" | "e")[] = [];
         if (indices.includes(0)) ends.push("s");
         if (indices.includes(last)) ends.push("e");
-        edits.push([id, ends, indices.some((i) => i > 0 && i < last)]);
+        // ein einzelner Mittelpunkt gezogen → seine Lage (für die Biegung), sonst nur „Mitte bewegt“
+        const middles = indices.filter((i) => i > 0 && i < last);
+        edits.push([id, ends, middles.length === 1 ? middles[0]! : middles.length > 1]);
       }
 
       // 3) Punkte im Bearbeitungsmodus geändert: Form der Linie übernehmen, nur die Enden andocken

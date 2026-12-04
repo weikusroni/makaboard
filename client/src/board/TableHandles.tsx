@@ -2,9 +2,13 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useState } from "react";
 
 import { tableCommand, tableLines, tableSelection } from "../tools/table";
+import { focusBoard } from "./focus";
 import { useViewTick } from "./Overlays";
 
 type Hover = { kind: "row" | "col"; at: number } | null;
+
+/** Klick auf einen Griff nimmt dem Board nicht den Fokus – Strg+Z und andere Kürzel wirken weiter. */
+const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
 /**
  * „+“-Griffe an einer ausgewählten Tabelle (wie Miro): links an jeder Zeilengrenze, unter der Tabelle an jeder Spaltengrenze
@@ -40,6 +44,7 @@ export function TableHandles({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const insert = (kind: "row" | "col", at: number) => {
     setHover(null);
     tableCommand(api, sel, kind === "row" ? "addRow" : "addCol", at);
+    focusBoard();
   };
 
   return (
@@ -59,6 +64,7 @@ export function TableHandles({ api }: { api: ExcalidrawImperativeAPI | null }) {
           <button
             key={`r${i}`}
             type="button"
+            onPointerDown={keepFocus}
             className="table-plus"
             style={{ left: left - 26, top: sy(y), width: rowSize, height: rowSize, margin: -rowSize / 2 }}
             aria-label={i === lines.rowY.length - 1 ? "Zeile unten anhängen" : `Zeile einfügen zwischen Zeile ${i} und ${i + 1}`}
@@ -75,6 +81,7 @@ export function TableHandles({ api }: { api: ExcalidrawImperativeAPI | null }) {
         <button
           key={`c${i}`}
           type="button"
+            onPointerDown={keepFocus}
           className="table-plus"
           style={{ left: sx(x), top: top + height + 26, width: colSize, height: colSize, margin: -colSize / 2 }}
           aria-label={i === 0 ? "Spalte links einfügen" : i === lines.colX.length - 1 ? "Spalte rechts anhängen" : `Spalte einfügen zwischen Spalte ${i} und ${i + 1}`}

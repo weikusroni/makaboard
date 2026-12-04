@@ -64,7 +64,14 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 > Prüfen: Vorlage einfügen, am Rahmen verschieben und größer ziehen – die neue Zeile wandert und wächst mit.
 
 **10. SIPOC-Vorlage** – fünf Spalten Lieferant, Input, Prozess, Output, Kunde.
-> Prompt: „Plane eine SIPOC-Vorlage mit dem Builder aus client/src/tools/lean.ts (section, field, header) und einem neuen Eintrag in LEAN_ITEMS. Noch nichts ändern – zeig mir die Schritte und welche Prüfung in tests/e2e.cjs dazukommt.“
+> Prompt: „Plane eine SIPOC-Vorlage mit dem Builder aus client/src/tools/lean/builder.ts (field, text, header) und einem neuen Eintrag in LEAN_ITEMS. Vorbild ist client/src/tools/lean/processmap.ts. Noch nichts ändern – zeig mir die Schritte und welche Prüfung in tests/e2e.cjs dazukommt.“
+
+**11. Neue Schicht im OSI-Beispiel** – eine weitere Karte „Load Balancer“ in der Spalte Netzwerk.
+> Prompt: „In client/src/tools/lean/architecture.ts stehen die Karten des OSI-Beispiels (cards, flow). Ergänze in Schicht 4 der Spalte ‚Netzwerk‘ eine Prozess-Karte ‚Load Balancer‘ und verbinde sie in flow. Erst erklären, dann bauen; danach npm test.“
+> Prüfen: OSI-Beispiel einfügen – die Karte sitzt in ihrer Zelle, der Pfeil trifft sie senkrecht; eine Spalte davor einfügen (+) schiebt sie mit.
+
+**12. Spalten zum Einfügen in einer eigenen Vorlage** – wie Process Mapping.
+> Prompt: „Erkläre mir anhand von client/src/tools/grid.ts, welche Kennzeichen (g: 'col', g: 'num', ph) eine Vorlage braucht, damit + / − für Spalten funktionieren. Dann die SIPOC-Vorlage aus Übung 10 so kennzeichnen und eine Prüfung in tests/unit/grid.test.ts ergänzen.“
 
 Das Repository enthält den Skill **apple-design** (`.claude/skills/`). Copilot nutzt ihn automatisch, wenn es um Animationen, Gesten oder Bedienung geht – du kannst ihn auch direkt ansprechen: „Nutze den Skill apple-design und prüfe die Reaktions-Popups.“
 

@@ -136,10 +136,15 @@ export function bendOf(p0: Pt, m: Pt, p3: Pt): Bend {
   return [Math.round(t * 1000) / 1000, Math.round(d * 1000) / 1000];
 }
 
+/** Abtastpunkte einer Kurve: an den Enden dicht, damit Excalidraws Linie dort genau in Richtung der Kurve läuft. */
+export const CURVE_SAMPLES = [0, 0.04, 0.12, 0.24, 0.37, 0.5, 0.63, 0.76, 0.88, 0.96, 1] as const;
+
+const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y;
+
 /**
- * Geschwungene Verbindung von p0 nach p3 mit einem Mittelpunkt (wie bisher, ein Griff zum Biegen).
- * n0/n3 = Richtung, in der die Linie die Form verlässt bzw. ankommt (null = frei).
- * Mit `bend` bleibt eine von Hand gesetzte Biegung erhalten, auch wenn die Formen wandern.
+ * Geschwungene Verbindung von p0 nach p3 wie in Miro: verlässt die Startform senkrecht zur Seite (n0) und
+ * läuft senkrecht in die Zielform hinein (n3) – nie schräg über die Karte. n0/n3 = null: freies Ende.
+ * Mit `bend` (von Hand verschobener Mittelpunkt) läuft die Kurve durch diesen Punkt, die Enden bleiben senkrecht.
  */
 export function curvePoints(p0: Pt, n0: Pt | null, p3: Pt, n3: Pt | null, bend?: Bend | null): Pt[] {
   const dx = p3.x - p0.x;
@@ -149,26 +154,36 @@ export function curvePoints(p0: Pt, n0: Pt | null, p3: Pt, n3: Pt | null, bend?:
   const ux = dx / len;
   const uy = dy / len;
   const perp = { x: -uy, y: ux };
-  if (bend) return [p0, { x: p0.x + dx * bend[0] + perp.x * bend[1] * len, y: p0.y + dy * bend[0] + perp.y * bend[1] * len }, p3];
+  if (bend) {
+    const m = { x: p0.x + dx * bend[0] + perp.x * bend[1] * len, y: p0.y + dy * bend[0] + perp.y * bend[1] * len };
+    const stub = Math.min(28, len * 0.12);
+    const out: Pt[] = [p0];
+    if (n0) out.push({ x: p0.x + n0.x * stub, y: p0.y + n0.y * stub });
+    out.push(m);
+    if (n3) out.push({ x: p3.x + n3.x * stub, y: p3.y + n3.y * stub });
+    out.push(p3);
+    return out;
+  }
   const mid = { x: p0.x + dx / 2, y: p0.y + dy / 2 };
-  // Über Eck (Seiten stehen quer zueinander): Bogen in die Ecke, verlässt und erreicht die Formen fast senkrecht
+  // Gegenüberliegende Seiten genau in einer Flucht: gerade Linie
+  if (n0 && n3 && dot(n0, n3) < -0.9 && Math.abs(ux * n0.y - uy * n0.x) < 0.05 && dot(n0, { x: ux, y: uy }) > 0) return [p0, mid, p3];
+  // Länge der Griffe: über Eck (Seiten quer zueinander) bis kurz vor die gemeinsame Ecke, sonst nach Abstand
+  let k0 = Math.max(24, Math.min(180, len * 0.42));
+  let k3 = k0;
   if (n0 && n3) {
     const cross = n0.x * n3.y - n0.y * n3.x;
     if (Math.abs(cross) > 0.5) {
       const a = (dx * n3.y - dy * n3.x) / cross;
       const b = (dx * n0.y - dy * n0.x) / cross;
       if (a > 0 && b > 0) {
-        const corner = { x: p0.x + n0.x * a, y: p0.y + n0.y * a };
-        return [p0, lerp(mid, corner, 0.62), p3];
+        k0 = Math.max(16, a * 0.6);
+        k3 = Math.max(16, b * 0.6);
       }
     }
   }
-  // Gegenüberliegende Seiten genau in einer Flucht: gerade Linie (ein Bogen sähe hier wackelig aus)
-  if (n0 && n3 && n0.x * n3.x + n0.y * n3.y < -0.9 && Math.abs(ux * n0.y - uy * n0.x) < 0.12) return [p0, mid, p3];
-  // Sonst: sanfter Bogen zur Seite, in die der Pfeil die Startform verlässt
-  const side = n0 && n0.x * perp.x + n0.y * perp.y < 0 ? -1 : 1;
-  const amount = Math.min(60, len * 0.12) * side;
-  return [p0, { x: mid.x + perp.x * amount, y: mid.y + perp.y * amount }, p3];
+  const c1 = n0 ? { x: p0.x + n0.x * k0, y: p0.y + n0.y * k0 } : lerp(p0, p3, 1 / 3);
+  const c2 = n3 ? { x: p3.x + n3.x * k3, y: p3.y + n3.y * k3 } : lerp(p0, p3, 2 / 3);
+  return CURVE_SAMPLES.map((t) => (t === 0 ? p0 : t === 1 ? p3 : bezier(p0, c1, c2, p3, t)));
 }
 
 /**
