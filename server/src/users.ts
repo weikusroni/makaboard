@@ -1,5 +1,5 @@
 import { config } from "./config.js";
-import { query } from "./db.js";
+import { pool, query } from "./db.js";
 
 export interface User {
   id: string;
@@ -37,13 +37,27 @@ export function principalFor(email: string | null | undefined, username: string 
 export interface LoginIdentity {
   sub: string;
   email?: string | null;
+  /**
+   * email_verified aus dem Login: false = Adresse nicht bestätigt (z. B. im Keycloak-Konto selbst eingetragen).
+   * Fehlt die Angabe (manche Anbieter senden sie nicht), gilt die Adresse als vom Anbieter verwaltet.
+   */
+  emailVerified?: boolean | null;
   username?: string | null;
   name?: string | null;
   roles?: string[];
 }
 
+/**
+ * E-Mail nur verwenden, wenn der Anmeldedienst sie nicht ausdrücklich als unbestätigt meldet.
+ * Sonst könnte jemand die Adresse einer anderen Person eintragen und deren Freigaben oder Admin-Rechte erhalten.
+ */
+export function trustedEmail(identity: LoginIdentity): string | null {
+  const email = identity.email?.trim() || null;
+  return identity.emailVerified === false ? null : email;
+}
+
 export function isAdminIdentity(identity: LoginIdentity, principal: string): boolean {
-  const keys = [principal, identity.email, identity.username]
+  const keys = [principal, trustedEmail(identity), identity.username]
     .filter((v): v is string => typeof v === "string" && v.length > 0)
     .map((v) => v.toLowerCase());
   if (keys.some((k) => config.adminUsers.includes(k))) return true;
@@ -53,7 +67,8 @@ export function isAdminIdentity(identity: LoginIdentity, principal: string): boo
 }
 
 export async function upsertUser(identity: LoginIdentity): Promise<User> {
-  const email = identity.email?.trim() || null;
+  // unbestätigte Adressen werden weder Schlüssel noch gespeichert (Teilen per E-Mail fände sonst die falsche Person)
+  const email = trustedEmail(identity);
   const username = identity.username?.trim() || null;
   const principal = principalFor(email, username, identity.sub);
   const displayName = identity.name?.trim() || username || email || "Unbekannt";
@@ -109,28 +124,39 @@ export async function adoptAliasMemberships(user: User): Promise<void> {
   );
   const own = rows.map((r) => r.alias);
   if (!own.length) return;
-  await query(
-    `insert into board_members (board_id, principal, role, added_by)
-     select board_id, $1, case when bool_or(role = 'editor') then 'editor' else 'viewer' end, (array_agg(added_by))[1]
-       from board_members where principal = any($2::text[]) group by board_id
-     on conflict (board_id, principal) do update
-       set role = case when board_members.role = 'editor' or excluded.role = 'editor' then 'editor' else 'viewer' end`,
-    [user.principal, own],
-  );
-  await query("delete from board_members where principal = any($1::text[])", [own]);
-  await query(
-    `insert into room_members (room_id, principal, role, added_by)
-     select room_id, $1,
-            case max(case role when 'owner' then 3 when 'editor' then 2 else 1 end) when 3 then 'owner' when 2 then 'editor' else 'viewer' end,
-            (array_agg(added_by))[1]
-       from room_members where principal = any($2::text[]) group by room_id
-     on conflict (room_id, principal) do update
-       set role = case greatest(case room_members.role when 'owner' then 3 when 'editor' then 2 else 1 end,
-                                case excluded.role when 'owner' then 3 when 'editor' then 2 else 1 end)
-                  when 3 then 'owner' when 2 then 'editor' else 'viewer' end`,
-    [user.principal, own],
-  );
-  await query("delete from room_members where principal = any($1::text[])", [own]);
+  // alles oder nichts: sonst könnten Freigaben doppelt oder halb übernommen stehen bleiben
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query(
+      `insert into board_members (board_id, principal, role, added_by)
+       select board_id, $1, case when bool_or(role = 'editor') then 'editor' else 'viewer' end, (array_agg(added_by))[1]
+         from board_members where principal = any($2::text[]) group by board_id
+       on conflict (board_id, principal) do update
+         set role = case when board_members.role = 'editor' or excluded.role = 'editor' then 'editor' else 'viewer' end`,
+      [user.principal, own],
+    );
+    await client.query("delete from board_members where principal = any($1::text[])", [own]);
+    await client.query(
+      `insert into room_members (room_id, principal, role, added_by)
+       select room_id, $1,
+              case max(case role when 'owner' then 3 when 'editor' then 2 else 1 end) when 3 then 'owner' when 2 then 'editor' else 'viewer' end,
+              (array_agg(added_by))[1]
+         from room_members where principal = any($2::text[]) group by room_id
+       on conflict (room_id, principal) do update
+         set role = case greatest(case room_members.role when 'owner' then 3 when 'editor' then 2 else 1 end,
+                                  case excluded.role when 'owner' then 3 when 'editor' then 2 else 1 end)
+                    when 3 then 'owner' when 2 then 'editor' else 'viewer' end`,
+      [user.principal, own],
+    );
+    await client.query("delete from room_members where principal = any($1::text[])", [own]);
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function getUserById(id: string): Promise<User | null> {

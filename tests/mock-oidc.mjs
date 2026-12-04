@@ -34,10 +34,12 @@ const provider = new Provider(issuer, {
     return {
       accountId: id,
       async claims() {
+        // „fake-<name>“: trägt die Adresse von <name> ein, aber unbestätigt (prüft, dass MakaBoard ihr nicht traut)
+        const fake = id.startsWith("fake-");
         return {
           sub: `sub-${id}`,
-          email: `${id}@example.com`,
-          email_verified: true,
+          email: `${fake ? id.slice(5) : id}@example.com`,
+          email_verified: !fake,
           name: `${name} Test`,
           given_name: name,
           family_name: "Test",

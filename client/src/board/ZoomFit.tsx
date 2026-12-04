@@ -22,15 +22,16 @@ export function ZoomFit({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const [host, setHost] = useState<Element | null>(null);
   useEffect(() => {
     if (!api) return;
-    let tries = 0;
-    let timer = 0;
+    // Excalidraw baut die Fußleiste gelegentlich neu (z. B. Zen-Modus) – dann neu einhängen
     const find = () => {
-      const section = document.querySelector(".layer-ui__wrapper__footer-left section");
-      if (section) setHost(section);
-      else if (tries++ < 50) timer = window.setTimeout(find, 100);
+      setHost((current) => {
+        if (current?.isConnected) return current;
+        return document.querySelector(".layer-ui__wrapper__footer-left section");
+      });
     };
     find();
-    return () => window.clearTimeout(timer);
+    const timer = window.setInterval(find, 1000);
+    return () => window.clearInterval(timer);
   }, [api]);
   if (!api || !host) return null;
   return createPortal(

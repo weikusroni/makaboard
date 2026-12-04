@@ -8,6 +8,8 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
 - DNS-Name, z. B. `board.firma.local`, TLS-Zertifikat, Reverse Proxy (nginx/Caddy, Beispiele in `deploy/`)
 - Keycloak-Client (Anleitung: `README.de.md`, Abschnitt 1)
 - Optional: Keycloak-Rolle `makaboard-admin` für Admins
+- E-Mail-Adressen in Keycloak als bestätigt führen (LDAP/AD-Abgleich oder „E-Mail bestätigen“). Unbestätigte Adressen
+  ignoriert MakaBoard bei Freigaben und `ADMIN_USERS` – sonst könnte jemand eine fremde Adresse eintragen.
 
 ## Schritte
 

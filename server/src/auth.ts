@@ -109,6 +109,13 @@ function errorPage(res: Response, status: number, title: string, detail: string)
     );
 }
 
+/** email_verified kann als true/false oder als Text kommen; fehlt es, bleibt es offen (undefined). */
+function verifiedFlag(value: unknown): boolean | undefined {
+  if (value === true || value === "true") return true;
+  if (value === false || value === "false") return false;
+  return undefined;
+}
+
 async function establishSession(req: Request, identity: LoginIdentity, idToken: string | undefined, returnTo: string) {
   const user = await upsertUser(identity);
   await adoptAliasMemberships(user).catch((err: unknown) => log.warn(`Freigaben übernehmen fehlgeschlagen: ${String(err)}`));
@@ -193,6 +200,7 @@ authRouter.get("/auth/callback", async (req, res) => {
     const identity: LoginIdentity = {
       sub,
       email: str(merged["email"]),
+      emailVerified: verifiedFlag(merged["email_verified"]),
       username: str(merged["preferred_username"]),
       name:
         str(merged["name"]) ??
@@ -216,7 +224,7 @@ if (config.authMode === "dev") {
       errorPage(res, 400, "Angaben fehlen", "Bitte Name und E-Mail angeben.");
       return;
     }
-    const target = await establishSession(req, { sub: `dev:${email}`, email, name, username: email.split("@")[0] }, undefined, safeReturnTo(req.body?.returnTo));
+    const target = await establishSession(req, { sub: `dev:${email}`, email, emailVerified: true, name, username: email.split("@")[0] }, undefined, safeReturnTo(req.body?.returnTo));
     res.redirect(target);
   });
 }

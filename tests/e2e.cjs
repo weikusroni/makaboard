@@ -1285,6 +1285,25 @@ async function socketFor(context) {
       } else console.log("     (Admin-Prüfung übersprungen: ADMIN_USERS=chef@example.com nicht gesetzt)");
       await carla.context.close();
       await chef.context.close();
+
+      // Unbestätigte E-Mail: bekommt weder Freigaben noch Admin-Rechte dieser Adresse
+      await a.request.put(`${APP}/api/boards/${boardId}/members`, { data: { principal: "dora@example.com", role: "editor" }, headers: { Origin: APP } });
+      const fakeDora = await newUser(browser, "fake-dora");
+      const fakeShared = await (await fakeDora.page.request.get(`${APP}/api/shared`)).json();
+      const fakeBoard = await fakeDora.page.request.get(`${APP}/api/boards/${boardId}`);
+      const fakeChef = await newUser(browser, "fake-chef");
+      const fakeChefMe = await (await fakeChef.page.request.get(`${APP}/api/me`)).json();
+      check(
+        !fakeShared.some((x) => x.id === boardId) && fakeBoard.status() === 404 && fakeChefMe.isAdmin === false,
+        "Unbestätigte E-Mail-Adresse: keine fremden Freigaben, keine Admin-Rechte",
+        JSON.stringify({ shared: fakeShared.length, board: fakeBoard.status(), admin: fakeChefMe.isAdmin }),
+      );
+      const dora = await newUser(browser, "dora");
+      const doraBoard = await dora.page.request.get(`${APP}/api/boards/${boardId}`);
+      check(doraBoard.status() === 200, "Die echte Person mit bestätigter Adresse bekommt die Freigabe", String(doraBoard.status()));
+      await fakeDora.context.close();
+      await fakeChef.context.close();
+      await dora.context.close();
     }
 
     // 8) Übersicht + Abmelden

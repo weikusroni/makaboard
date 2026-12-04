@@ -38,6 +38,8 @@ Deutsch: [README.de.md](README.de.md)
 |---|---|
 | ![Sticky notes](docs/screenshots/sticky-notes.png) | ![Files](docs/screenshots/files.png) |
 
+Security notes: permissions are checked on the server for every request and live change; an e-mail address only counts (for shares and `ADMIN_USERS`) when the identity provider does not report it as unverified (`email_verified=false`).
+
 ## Quick start
 
 ```bash
@@ -59,7 +61,7 @@ npm run dev:client   # http://localhost:5173
 npm run build
 ```
 
-End-to-end tests: 125 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md.
+End-to-end tests: 127 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md.
 The repository ships an agent skill in `.claude/skills/` (Emil Kowalski's `apple-design`, MIT) that Claude Code and GitHub Copilot pick up automatically.
 
 Stack: Node.js 22, Express 5, Socket.IO, openid-client, PostgreSQL, React 19, Vite, Excalidraw 0.18, pdf.js.

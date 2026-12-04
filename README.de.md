@@ -181,6 +181,9 @@ Sicherungen zusätzlich auf ein anderes System kopieren (z. B. Fileserver-Backup
 - Anmeldung nur über Keycloak (Authorization Code Flow mit PKCE, Abmeldung auch bei Keycloak).
 - Sitzungen serverseitig in PostgreSQL, Cookie `HttpOnly`, `SameSite=Lax`, bei https `Secure`.
 - Rechte werden bei jeder Anfrage und jeder Live-Änderung auf dem Server geprüft (Leser können nicht schreiben).
+- E-Mail-Adressen zählen nur, wenn Keycloak sie nicht als unbestätigt meldet (`email_verified`). Eine selbst eingetragene,
+  unbestätigte Adresse bringt weder Freigaben noch Admin-Rechte (`ADMIN_USERS`); die Person wird dann über ihren Benutzernamen geführt.
+  Empfehlung: in Keycloak E-Mails bestätigen lassen bzw. per LDAP/AD als bestätigt übernehmen.
 - Content Security Policy: keine externen Skripte; Schriften kommen vom eigenen Server.
   Excalidraws eingebauter CDN-Ersatz (esm.sh) wird absichtlich blockiert – Meldungen dazu in der Browser-Konsole sind normal.
 - Schreibende API-Aufrufe von fremden Adressen werden abgelehnt.
@@ -236,7 +239,7 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata, DMAIC, Größe ändern), Formauswahl am Pfeilende, Linien-Optionen, „Alles anzeigen“, Wertstrom-Größen, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-(125 Prüfungen). Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
+(127 Prüfungen). Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 
 ## Lizenzen
 
