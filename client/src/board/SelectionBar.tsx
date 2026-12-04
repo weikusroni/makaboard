@@ -9,6 +9,7 @@ import { flowData, flowFill, recolorFlow, selectedFlowLabel } from "../tools/flo
 import { addMindmapNode, relayoutSelectedMindmap } from "../tools/mindmap";
 import { PEN_ORDER, penOf, PENS, restyleStrokes, SIZE_LABELS } from "../tools/pen";
 import { isPostit, POSTIT_COLORS, recolorPostits } from "../tools/postit";
+import { exportFramePdf } from "../tools/pdf";
 import { isTableCell, tableCommand, tableIdOf, tableSelection } from "../tools/table";
 import { isHighlight } from "../tools/textstyle";
 import { cardData, type CardData } from "./insert";
@@ -152,8 +153,10 @@ export function SelectionBar({
   onOpenCard,
   meId,
   onReact,
+  boardName,
 }: {
   api: ExcalidrawImperativeAPI | null;
+  boardName?: string;
   onOpenCard: (data: CardData, download?: boolean) => void;
   meId: string;
   onReact: (elementId: string, emoji: string) => void;
@@ -216,7 +219,19 @@ export function SelectionBar({
       </>,
     );
   } else if (bar.mode === "frame") {
-    content = <Swatches label="Rahmenfarbe" colors={FRAME_FILLS} active={bar.color} onPick={(c) => recolorFrames(api, bar.ids, c)} />;
+    content = (
+      <>
+        <Swatches label="Rahmenfarbe" colors={FRAME_FILLS} active={bar.color} onPick={(c) => recolorFrames(api, bar.ids, c)} />
+        {bar.ids.length === 1 && (
+          <>
+            <span className="bar-sep" />
+            <BarButton onClick={() => void exportFramePdf(api, bar.ids[0]!, boardName)} title="Rahmen als PDF herunterladen (A3)">
+              <IconDownload size={16} /> PDF
+            </BarButton>
+          </>
+        )}
+      </>
+    );
   } else if (bar.mode === "flow") {
     const groups = new Set(bar.ids.map((id) => api.getSceneElements().find((el) => el.id === id)?.groupIds[0] ?? "").filter(Boolean));
     content = withText(

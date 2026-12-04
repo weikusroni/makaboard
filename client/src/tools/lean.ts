@@ -285,8 +285,8 @@ function pls(cause: "n5w" | "ishikawa"): Layout {
       });
       const y1 = hy + HEADH;
       const y2 = y1 + QH;
-      const section = (sx: number, sy: number, sw: number, title: string) => {
-        b.field(sx, sy, sw, QH, { stroke: "#8f8b80" });
+      const section = (sx: number, sy: number, sw: number, title: string, bg?: string) => {
+        b.field(sx, sy, sw, QH, { stroke: "#8f8b80", bg });
         b.text(sx + 22, sy + 16, title, { size: 28, bold: true, color: ACCENT });
         b.hline(sx, sy + SH, sw, { color: ACCENT, width: 3 });
         return sy + SH;
@@ -305,7 +305,8 @@ function pls(cause: "n5w" | "ishikawa"): Layout {
       // 2 Problemursache
       const rx = x + LW;
       const RW = W - LW;
-      t = section(rx, y1, RW, cause === "n5w" ? "2. Problemursache · 5×Warum" : "2. Problemursache · Ishikawa (6 M)");
+      // durchsichtig: im Ursachenbereich soll das Punktraster der Tafel sichtbar bleiben
+      t = section(rx, y1, RW, cause === "n5w" ? "2. Problemursache · 5×Warum" : "2. Problemursache · Ishikawa (6 M)", "transparent");
       const gx = rx + 24;
       const gw = RW - 48;
       if (cause === "n5w") {

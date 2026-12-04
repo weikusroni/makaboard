@@ -390,7 +390,7 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
       <ToolButton label="Tabelle – Doppelklick bearbeitet eine Zelle, Tab springt weiter" onClick={run(onTable)}>
         <IconTable size={22} />
       </ToolButton>
-      <ToolButton label="Mindmap aus Gliederung" onClick={run(onMindmap)}>
+      <ToolButton label="Mindmap" onClick={run(onMindmap)}>
         <IconMindmap size={22} />
       </ToolButton>
       <div className="tool-slot">

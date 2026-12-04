@@ -8,7 +8,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api, attachmentUrl, canEdit, loginUrl, type BoardInfo } from "../api";
 import { useSession } from "../App";
-import { AttachmentViewer, canView, LinkDialog, MindmapDialog } from "../board/dialogs";
+import { AttachmentViewer, canView, LinkDialog } from "../board/dialogs";
+import { MindmapDialog } from "../board/MindmapDialog";
 import { ConnectHandles } from "../board/ConnectHandles";
 import { SnapPoints, useConnectors } from "../board/Connectors";
 import { Toolbar } from "../board/Toolbar";
@@ -34,6 +35,7 @@ import { insertVsmSymbol, insertVsmTemplate } from "../tools/vsm";
 import { insertLean } from "../tools/lean";
 import { connectElements } from "../tools/connectors";
 import { useLeanFrames } from "../board/useLeanFrames";
+import { TableHandles } from "../board/TableHandles";
 import { ZoomFit } from "../board/ZoomFit";
 
 const STATUS_TEXT: Record<CollabStatus, string> = {
@@ -294,6 +296,7 @@ export default function BoardPage() {
 
         <PresenceTags api={excalidraw} />
         {editable && <ConnectHandles api={excalidraw} />}
+        {editable && <TableHandles api={excalidraw} />}
         <ZoomFit api={excalidraw} />
         {editable && <SnapPoints api={excalidraw} />}
         <ReactionLayer api={collab.loaded ? excalidraw : null} wrapperRef={wrapperRef} meId={me.id} hoverAdd={!editable} onReact={collab.react} />
@@ -319,7 +322,7 @@ export default function BoardPage() {
           </span>
         </div>
 
-        <SelectionBar api={editable ? excalidraw : null} onOpenCard={openCard} meId={me.id} onReact={collab.react} />
+        <SelectionBar api={editable ? excalidraw : null} onOpenCard={openCard} meId={me.id} onReact={collab.react} boardName={name} />
 
         {editable && empty && (
           <div className="empty-board">

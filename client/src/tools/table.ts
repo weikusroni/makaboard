@@ -399,7 +399,7 @@ export function editingGroupFor(tableId: string) {
 }
 
 /** Zeile oder Spalte einfügen bzw. löschen. Bei Einzelzelle relativ dazu, sonst am Ende. */
-export function tableCommand(api: ExcalidrawImperativeAPI, sel: TableSelection, cmd: "addRow" | "addCol" | "delRow" | "delCol") {
+export function tableCommand(api: ExcalidrawImperativeAPI, sel: TableSelection, cmd: "addRow" | "addCol" | "delRow" | "delCol", atIndex?: number) {
   const all = api.getSceneElementsIncludingDeleted();
   const grid = gridOf(all, sel.tableId);
   if (!grid) return;
@@ -416,7 +416,7 @@ export function tableCommand(api: ExcalidrawImperativeAPI, sel: TableSelection, 
   let select: { r: number; c: number } | null = sel.cell ? { ...pos(sel.cell) } : null;
 
   if (cmd === "addRow") {
-    const at = sel.cell ? Math.max(1, pos(sel.cell).r + 1) : grid.rows;
+    const at = Math.min(grid.rows, Math.max(1, atIndex ?? (sel.cell ? pos(sel.cell).r + 1 : grid.rows)));
     if (grid.rows >= MAX_ROWS) return;
     for (const cell of grid.cells) if (pos(cell).r >= at) shift(cell, 1, 0);
     for (let c = 0; c < grid.cols; c++) {
@@ -425,12 +425,14 @@ export function tableCommand(api: ExcalidrawImperativeAPI, sel: TableSelection, 
     }
     if (select) select = { r: at, c: select.c };
   } else if (cmd === "addCol") {
-    const at = sel.cell ? pos(sel.cell).c + 1 : grid.cols;
+    const at = Math.min(grid.cols, Math.max(0, atIndex ?? (sel.cell ? pos(sel.cell).c + 1 : grid.cols)));
     if (grid.cols >= MAX_COLS) return;
     for (const cell of grid.cells) if (pos(cell).c >= at) shift(cell, 0, 1);
     for (let r = 0; r < grid.rows; r++) {
-      const left = grid.at.get(`${r}:${at - 1}`) ?? ref;
-      for (const el of newCell(ref, sel.tableId, r, at, left.x + left.width, left.y, left.width)) put(el);
+      const left = grid.at.get(`${r}:${at - 1}`);
+      const right = grid.at.get(`${r}:${at}`) ?? ref;
+      const x = left ? left.x + left.width : right.x;
+      for (const el of newCell(ref, sel.tableId, r, at, x, (left ?? right).y, (left ?? right).width)) put(el);
     }
     if (select) select = { r: select.r, c: at };
   } else if (cmd === "delRow") {
@@ -468,6 +470,26 @@ export function tableCommand(api: ExcalidrawImperativeAPI, sel: TableSelection, 
   const target = select ? gridOf(finalAll, sel.tableId)?.at.get(`${select.r}:${select.c}`) : null;
   if (target) appState = { selectedElementIds: { [target.id]: true }, ...editingGroupFor(sel.tableId) };
   apply(api, [...changed.values()], "now", appState);
+}
+
+/** Lage der Zeilen- und Spaltengrenzen einer Tabelle (Board-Koordinaten) – für die „+“-Griffe. */
+export function tableLines(elements: readonly El[], tableId: string): { left: number; top: number; right: number; bottom: number; rowY: number[]; colX: number[] } | null {
+  const grid = gridOf(elements, tableId);
+  if (!grid) return null;
+  const rowY: number[] = [];
+  const colX: number[] = [];
+  for (let r = 0; r < grid.rows; r++) {
+    const cell = grid.at.get(`${r}:0`) ?? [...grid.at.values()].find((c) => pos(c).r === r);
+    if (cell) rowY[r] = cell.y;
+    if (r === grid.rows - 1 && cell) rowY[r + 1] = cell.y + cell.height;
+  }
+  for (let c = 0; c < grid.cols; c++) {
+    const cell = grid.at.get(`0:${c}`) ?? [...grid.at.values()].find((x) => pos(x).c === c);
+    if (cell) colX[c] = cell.x;
+    if (c === grid.cols - 1 && cell) colX[c + 1] = cell.x + cell.width;
+  }
+  if (rowY.some((v) => v === undefined) || colX.some((v) => v === undefined) || rowY.length !== grid.rows + 1 || colX.length !== grid.cols + 1) return null;
+  return { left: colX[0]!, right: colX[grid.cols]!, top: rowY[0]!, bottom: rowY[grid.rows]!, rowY, colX };
 }
 
 /** Nachbarzelle für Tab / Pfeiltasten. dir: "next" | "prev" | Richtung. Am Ende mit Tab: neue Zeile. */

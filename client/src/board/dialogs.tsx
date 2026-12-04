@@ -3,62 +3,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { attachmentUrl, formatBytes } from "../api";
 import { IconDownload, IconExternal } from "../components/icons";
 import { Modal } from "../components/Modal";
-import { MINDMAP_EXAMPLE, parseOutline } from "../tools/mindmap";
 import type { FileCardData } from "./insert";
 import { KIND_META, linkKind, parseHttpUrl, powerBiEmbed, titleFromUrl, type FileKind } from "./kinds";
-
-export function MindmapDialog({ onInsert, onClose }: { onInsert: (text: string) => void; onClose: () => void }) {
-  const [text, setText] = useState(MINDMAP_EXAMPLE);
-  const [error, setError] = useState<string | null>(null);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!parseOutline(text)) {
-      setError("Bitte mindestens eine Zeile eingeben.");
-      return;
-    }
-    onInsert(text);
-    onClose();
-  };
-  return (
-    <Modal title="Mindmap erstellen" subtitle="Eine Zeile pro Punkt. Einrücken (Tab oder Leerzeichen) macht einen Unterpunkt." onClose={onClose} wide>
-      <form className="form" onSubmit={submit}>
-        <label>
-          Gliederung
-          <textarea
-            className="mono"
-            rows={14}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Tab") {
-                e.preventDefault();
-                const el = e.currentTarget;
-                const { selectionStart, selectionEnd } = el;
-                const next = `${text.slice(0, selectionStart)}  ${text.slice(selectionEnd)}`;
-                setText(next);
-                requestAnimationFrame(() => el.setSelectionRange(selectionStart + 2, selectionStart + 2));
-              }
-            }}
-            autoFocus
-          />
-        </label>
-        <p className="hint">
-          Später erweitern: Knoten anklicken, dann <kbd>Alt</kbd>+<kbd>→</kbd> für einen Unterpunkt oder <kbd>Alt</kbd>+<kbd>↓</kbd> für einen
-          Nachbarpunkt. Text ändern mit Doppelklick.
-        </p>
-        {error && <p className="error">{error}</p>}
-        <div className="form-actions">
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Abbrechen
-          </button>
-          <button type="submit" className="btn primary">
-            Einfügen
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
 
 export function LinkDialog({ onInsert, onClose }: { onInsert: (url: string, title: string) => void; onClose: () => void }) {
   const [url, setUrl] = useState("");

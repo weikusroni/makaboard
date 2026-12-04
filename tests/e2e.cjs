@@ -212,7 +212,9 @@ async function socketFor(context) {
     });
     check(shadow.under > shadow.free + 12, "Post-it wirft einen Schatten aufs Papier", JSON.stringify(shadow));
 
-    await a.locator(".toolbar").getByRole("button", { name: "Mindmap aus Gliederung" }).click();
+    await a.locator(".toolbar").getByRole("button", { name: "Mindmap", exact: true }).click();
+    check((await a.locator(".mm-grid .lean-item svg").count()) >= 6, "Mindmap-Start: Auswahl mit Vorschaubildern");
+    await a.getByRole("menuitem", { name: /Projekt planen/ }).click();
     await a.getByRole("button", { name: "Einfügen" }).click();
     // Beispiel: 13 Knoten (+13 Texte) und 12 Verbindungen = 38 Elemente, plus Post-it = 40
     check((await waitForCount(a, 40)) === 40, "Mindmap aus Gliederung eingefügt", `${await elementCount(a)} Elemente`);
@@ -958,7 +960,8 @@ async function socketFor(context) {
       await e.keyboard.press("Escape");
 
       // Mindmap: Plus-Punkt legt Unterpunkt mit gleichem, geschwungenem Ast an
-      await e.locator(".toolbar").getByRole("button", { name: "Mindmap aus Gliederung" }).click();
+      await e.locator(".toolbar").getByRole("button", { name: "Mindmap", exact: true }).click();
+      await e.getByRole("menuitem", { name: /Projekt planen/ }).click();
       await e.getByRole("button", { name: "Einfügen" }).click();
       await sleep(800);
       const branchId = await e.evaluate(() => {
@@ -977,6 +980,63 @@ async function socketFor(context) {
         return { kids: kids.length, links: links.length, branch: links.every((l) => l.customData.conn && l.customData.conn.style === "branch" && l.points.length > 3 && !l.endArrowhead) };
       }, branchId);
       check(mm.kids === 3 && mm.branch, "Mindmap: Plus-Punkt legt Unterpunkt an, alle Äste geschwungen ohne Pfeilspitze", JSON.stringify(mm));
+
+      // Tabelle: Zeile und Spalte mitten hinein über die „+“-Griffe
+      await blank();
+      await e.locator(".toolbar").getByRole("button", { name: /^Tabelle/ }).click();
+      await sleep(600);
+      await e.keyboard.press("Escape");
+      const tblId = await e.evaluate(() => {
+        const api = window.__tb.api;
+        const cells = api.getSceneElements().filter((x) => x.customData && x.customData.tb === "table" && x.type === "rectangle");
+        const id = cells[cells.length - 1].groupIds[0];
+        const mine = cells.filter((c) => c.groupIds[0] === id);
+        api.updateScene({ appState: { zoom: { value: 1 }, selectedElementIds: Object.fromEntries(mine.map((c) => [c.id, true])), selectedGroupIds: { [id]: true }, editingGroupId: null } });
+        api.scrollToContent(mine, { animate: false });
+        return id;
+      });
+      await sleep(400);
+      const tableShape = () => e.evaluate((id) => {
+        const cells = window.__tb.api.getSceneElements().filter((x) => x.customData && x.customData.tb === "table" && x.type === "rectangle" && x.groupIds[0] === id);
+        const rows = Math.max(...cells.map((c) => c.customData.r)) + 1;
+        const cols = Math.max(...cells.map((c) => c.customData.c)) + 1;
+        const ys = [...new Set(cells.map((c) => Math.round(c.y)))].sort((a, b) => a - b);
+        return { rows, cols, cells: cells.length, ordered: ys.length === rows };
+      }, tblId);
+      const t0 = await tableShape();
+      await e.getByRole("button", { name: "Zeile einfügen zwischen Zeile 1 und 2" }).click();
+      await sleep(400);
+      await e.getByRole("button", { name: "Spalte einfügen zwischen Spalte 1 und 2" }).click();
+      await sleep(400);
+      const t1 = await tableShape();
+      check(t1.rows === t0.rows + 1 && t1.cols === t0.cols + 1 && t1.cells === t1.rows * t1.cols && t1.ordered, "Tabelle: Zeile und Spalte mitten hinein einfügen („+“ an den Grenzen)", JSON.stringify({ t0, t1 }));
+      await e.keyboard.press("Escape");
+
+      // Mindmap vorausfüllen: leer starten, Enter = neue Zeile, Tab = Unterpunkt, Strg+Enter = einfügen
+      await blank();
+      await e.locator(".toolbar").getByRole("button", { name: "Mindmap", exact: true }).click();
+      await e.getByRole("menuitem", { name: /^Leer/ }).click();
+      await e.keyboard.type("Rüstzeit senken");
+      await e.keyboard.press("ArrowDown");
+      await e.keyboard.type("Vorbereitung");
+      await e.keyboard.press("Enter");
+      await e.keyboard.type("Werkzeug bereitlegen");
+      await e.keyboard.press("Tab");
+      await e.keyboard.press("Enter");
+      await e.keyboard.type("Checkliste");
+      await e.keyboard.press("Control+Enter");
+      await sleep(800);
+      const prefilled = await e.evaluate(() => {
+        const els = window.__tb.api.getSceneElements();
+        const textOf = (n) => els.find((t) => t.containerId === n.id)?.originalText;
+        const nodes = els.filter((x) => x.customData && x.customData.tb === "mindmap");
+        const root = nodes.find((n) => textOf(n) === "Rüstzeit senken" && n.customData.depth === 0);
+        const kids = root ? nodes.filter((n) => n.customData.parentId === root.id) : [];
+        const branch = kids.find((k) => textOf(k) === "Vorbereitung");
+        const grand = branch ? nodes.filter((n) => n.customData.parentId === branch.id).map(textOf).sort() : [];
+        return { root: !!root, kids: kids.map(textOf), grand };
+      });
+      check(prefilled.root && prefilled.kids.length === 1 && prefilled.grand.join("|") === "Checkliste|Werkzeug bereitlegen", "Mindmap vorausfüllen: Thema, Ast und eingerückte Unterpunkte", JSON.stringify(prefilled));
 
       // Lean-Werkzeuge: Problemlösungsstory (N5W / Ishikawa) und Kata-Storyboard als Raster-Vorlagen
       {
@@ -1045,6 +1105,29 @@ async function socketFor(context) {
         "Problemlösungsstory: Felder 1→2→3→4 im Uhrzeigersinn, 5×Warum-Bereich groß",
         JSON.stringify(order),
       );
+      // Ursachenbereich durchsichtig (Punktraster bleibt sichtbar), übrige Felder weiß
+      const causeBg = await e.evaluate((fid) => {
+        const all = window.__tb.api.getSceneElements().filter((x) => x.frameId === fid && x.type === "rectangle" && x.locked);
+        const title = window.__tb.api.getSceneElements().find((x) => x.frameId === fid && x.type === "text" && x.text.startsWith("2. Problemursache"));
+        const box = all.filter((r) => title && r.x <= title.x && r.y <= title.y && r.x + r.width >= title.x && r.y + r.height >= title.y).sort((a, b) => a.width * a.height - b.width * b.height)[0];
+        return box ? box.backgroundColor : null;
+      }, plsId);
+      check(causeBg === "transparent", "PLS: Ursachenbereich (5×Warum) ohne weißen Untergrund", String(causeBg));
+      // PDF-Export des Rahmens über die Kontextleiste
+      await e.evaluate((fid) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [fid]: true }, selectedGroupIds: {}, editingGroupId: null } }), plsId);
+      await sleep(300);
+      const pdfDl = await Promise.all([
+        e.waitForEvent("download", { timeout: 30000 }),
+        e.locator(".selection-bar").getByRole("button", { name: /PDF/ }).click(),
+      ]).then(([d]) => d).catch(() => null);
+      let pdfInfo = null;
+      if (pdfDl) {
+        const pdfPath = await pdfDl.path();
+        const buf = require("node:fs").readFileSync(pdfPath);
+        pdfInfo = { name: pdfDl.suggestedFilename(), head: buf.subarray(0, 5).toString(), kb: Math.round(buf.length / 1024) };
+      }
+      check(!!pdfInfo && pdfInfo.head === "%PDF-" && /^Problemlosungsstory-\d{4}-\d{2}-\d{2}\.pdf$/.test(pdfInfo.name) && pdfInfo.kb > 100, "Lean-Rahmen als PDF herunterladen", JSON.stringify(pdfInfo));
+      await blank();
       // Rahmen am Namen verschieben: alles (auch Gesperrtes) wandert mit
       const grip = await sceneToClient(e, pls.fx + 40, pls.fy - 16 / (await e.evaluate(() => window.__tb.api.getAppState().zoom.value)));
       await e.mouse.move(grip.x, grip.y);
