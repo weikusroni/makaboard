@@ -239,7 +239,7 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata, DMAIC, Größe ändern), Formauswahl am Pfeilende, Linien-Optionen, „Alles anzeigen“, Wertstrom-Größen, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-(127 Prüfungen). Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
+(129 Prüfungen). Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 
 ## Lizenzen
 

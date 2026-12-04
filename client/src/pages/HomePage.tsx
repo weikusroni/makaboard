@@ -25,7 +25,7 @@ function BoardCard({ id, name, thumbnailAt, meta, actions }: { id: string; name:
         </div>
         <div className="board-card-text">
           <h3 className="board-card-title">{name}</h3>
-          <p className="board-card-meta">{meta}</p>
+          <p className="board-card-meta" title={typeof meta === "string" ? meta : undefined}>{meta}</p>
         </div>
       </Link>
       {actions && <div className="board-card-actions">{actions}</div>}
@@ -153,7 +153,7 @@ export function HomePage() {
           ) : (
             <nav className="room-list" aria-label="Räume">
               {teamRooms.map((r) => (
-                <Link key={r.id} to={`/r/${r.id}`} className={`room-link${r.id === roomId ? " active" : ""}`} aria-current={r.id === roomId ? "page" : undefined}>
+                <Link key={r.id} to={`/r/${r.id}`} className={`room-link${r.id === roomId ? " active" : ""}`} aria-current={r.id === roomId ? "page" : undefined} title={r.name}>
                   <span className="room-name">{r.name}</span>
                   <span className="room-count" title={`${r.boardCount} Boards`}>
                     {r.boardCount}

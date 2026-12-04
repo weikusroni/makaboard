@@ -57,7 +57,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
       <div className="topbar-middle">{children}</div>
       <div className="topbar-user">
         <Avatar name={me.displayName} color={me.color} />
-        <span className="user-name">{me.displayName}</span>
+        <span className="user-name" title={me.displayName}>{me.displayName}</span>
         {me.isAdmin && <span className="badge">Admin</span>}
         <button className="btn ghost small" onClick={logout} disabled={busy} title="Abmelden">
           <IconLogout size={17} /> Abmelden

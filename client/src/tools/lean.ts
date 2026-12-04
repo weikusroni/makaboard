@@ -114,8 +114,22 @@ class Builder {
   }
 
   /** Text; gesperrt = Überschrift/Hilfe, sonst zum Ausfüllen. */
-  text(x: number, y: number, value: string, opts: { size?: number; color?: string; locked?: boolean; bold?: boolean } = {}) {
-    return this.add({ type: "text", x, y, text: value, fontSize: opts.size ?? 16, fontFamily: opts.bold ? BOLD : FONT, strokeColor: opts.color ?? INK, textAlign: "left" }, opts.locked ?? true);
+  text(x: number, y: number, value: string, opts: { size?: number; color?: string; locked?: boolean; bold?: boolean; wrap?: number } = {}) {
+    return this.add(
+      {
+        type: "text",
+        x,
+        y,
+        text: value,
+        fontSize: opts.size ?? 16,
+        fontFamily: opts.bold ? BOLD : FONT,
+        strokeColor: opts.color ?? INK,
+        textAlign: "left",
+        // feste Breite: längere Einträge brechen um, statt unter das Nachbarfeld zu laufen
+        ...(opts.wrap ? { customData: { wrapW: opts.wrap } } : {}),
+      },
+      opts.locked ?? true,
+    );
   }
 
   /** Feld mit Überschrift und Hilfstext; gibt die Oberkante des freien Bereichs zurück. */
@@ -227,7 +241,7 @@ function header(b: Builder, x: number, y: number, title: string, fields: [string
   for (const [label, fw, placeholder] of fields) {
     b.field(fx, y, fw, h, { bg: HEAD });
     b.text(fx + 16, y + 14, label, { size: 14, color: MUTED });
-    b.text(fx + 16, y + 48, placeholder, { size: 20, locked: false });
+    b.text(fx + 16, y + 48, placeholder, { size: 20, locked: false, wrap: fw - 32 });
     fx += fw;
   }
 }
@@ -265,7 +279,7 @@ function pls(cause: "n5w" | "ishikawa"): Layout {
         rows.forEach(([label, ph], r) => {
           const ry = hy + 16 + r * 56;
           b.text(cx + 18, ry + 10, label, { size: 15, bold: true });
-          b.text(cx + 178, ry + 4, ph, { size: 20, locked: false });
+          b.text(cx + 178, ry + 4, ph, { size: 20, locked: false, wrap: 600 - 178 - 20 });
           b.hline(cx + 178, ry + 40, 600 - 178 - 20);
         });
       });
@@ -643,7 +657,11 @@ export function buildLean(kind: LeanKind, x: number, y: number, existing: readon
   // gebundene Texte erben die Sperre ihres Containers
   const lockedIds = new Set(b.locked);
   for (const el of converted) if (el.type === "text" && el.containerId && lockedIds.has(el.containerId)) lockedIds.add(el.id);
-  let elements: El[] = [...converted.map((el) => tag(el, lockedIds.has(el.id))), ...extra.map((el) => ({ ...el, frameId, customData: { ...(el.customData as Record<string, unknown>), ...(frameId ? { tpl: frameId } : {}) } }) as El)];
+  const sized = converted.map((el) => {
+    const wrapW = (el.customData as { wrapW?: number } | undefined)?.wrapW;
+    return el.type === "text" && wrapW ? ({ ...el, width: wrapW, autoResize: false } as El) : el;
+  });
+  let elements: El[] = [...sized.map((el) => tag(el, lockedIds.has(el.id))), ...extra.map((el) => ({ ...el, frameId, customData: { ...(el.customData as Record<string, unknown>), ...(frameId ? { tpl: frameId } : {}) } }) as El)];
 
   // Verbinder im N5W-Baum
   const byId = new Map<string, El>([...existing, ...elements].map((el) => [el.id, el]));

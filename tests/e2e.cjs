@@ -1306,6 +1306,41 @@ async function socketFor(context) {
       await dora.context.close();
     }
 
+    // 7j) Lange Namen (Worst Case): Seitenleiste kürzt, Boardtitel nutzt den Platz, Zoom liegt frei neben der Werkzeugleiste
+    {
+      const LONG = "Kontinuierlicher Verbesserungsprozess Montage Linie 3 – Früh-/Spätschicht – Werk Süd, Halle 7 (Übergabe Instandhaltung)";
+      const created = await (await a.request.post(`${APP}/api/rooms`, { data: { name: LONG, description: "" }, headers: { Origin: APP } })).json();
+      const w = await newUser(browser, "anna");
+      await w.page.setViewportSize({ width: 1024, height: 700 });
+      await w.page.goto(APP);
+      await w.page.waitForSelector(".room-link .room-name", { timeout: 10000 }).catch(() => undefined);
+      const side = await w.page.evaluate(() => {
+        const bar = document.querySelector(".sidebar").getBoundingClientRect();
+        const links = [...document.querySelectorAll(".room-link")].map((l) => l.getBoundingClientRect());
+        return { inside: links.every((r) => r.right <= bar.right + 1), pageWide: document.documentElement.scrollWidth > window.innerWidth };
+      });
+      check(side.inside && !side.pageWide, "Lange Raumnamen: Seitenleiste kürzt sauber, Seite wird nicht breiter", JSON.stringify(side));
+      await w.context.close();
+      // Board mit langem Namen: Titel bekommt Platz, Zoom wird bei 700 px Höhe nicht von der Werkzeugleiste verdeckt
+      const longBoard = await (await a.request.post(`${APP}/api/rooms/${created.id}/boards`, { data: { name: LONG.slice(0, 118) }, headers: { Origin: APP } })).json();
+      const lp = await a.context().newPage();
+      await lp.setViewportSize({ width: 1024, height: 700 });
+      await lp.goto(`${APP}/b/${longBoard.id}`);
+      await lp.waitForSelector(".board-title-name", { timeout: 15000 });
+      await lp.waitForSelector(".zoom-fit", { timeout: 10000 }).catch(() => undefined);
+      await sleep(800);
+      const lay = await lp.evaluate(() => {
+        const t = document.querySelector(".board-title-name").getBoundingClientRect();
+        const tb = document.querySelector(".toolbar").getBoundingClientRect();
+        const zoom = document.querySelector(".layer-ui__wrapper__footer-left section").getBoundingClientRect();
+        const overlap = !(zoom.left >= tb.right || zoom.top >= tb.bottom);
+        return { titleW: Math.round(t.width), overlap };
+      });
+      check(lay.titleW > 300 && !lay.overlap, "Langer Boardname: Titel nutzt den Platz; Zoom liegt bei niedrigem Fenster frei", JSON.stringify(lay));
+      await lp.close();
+      await a.request.delete(`${APP}/api/rooms/${created.id}`, { headers: { Origin: APP } });
+    }
+
     // 8) Übersicht + Abmelden
     await a.screenshot({ path: `${SHOTS}/04c-board-komplett.png` });
     // Zurück zur Übersicht: Vorschaubild des Boards wird gespeichert und angezeigt

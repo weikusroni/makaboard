@@ -304,11 +304,11 @@ export default function BoardPage() {
           </Link>
           <div className="board-title-text">
             {editable ? (
-              <button type="button" className="board-title-name" onClick={() => setDialog({ kind: "rename" })} title="Board umbenennen" aria-label={`Board umbenennen: ${name}`}>
+              <button type="button" className="board-title-name" onClick={() => setDialog({ kind: "rename" })} title={`${name} – anklicken zum Umbenennen`} aria-label={`Board umbenennen: ${name}`}>
                 {name}
               </button>
             ) : (
-              <span className="board-title-name static">{name}</span>
+              <span className="board-title-name static" title={name}>{name}</span>
             )}
             <span className="board-title-room">{placeName}</span>
           </div>
