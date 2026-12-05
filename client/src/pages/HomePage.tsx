@@ -123,7 +123,7 @@ export function HomePage() {
   };
 
   return (
-    <div className="app">
+    <div className="app app-home">
       <TopBar />
       <div className="home">
         <aside className="sidebar">
