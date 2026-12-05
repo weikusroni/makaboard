@@ -36,6 +36,12 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 **Noch nicht enthalten** (Miro hat das): Abstimmungen, Timer, Präsentationsmodus, Kommentare, Versionsverlauf pro Board,
 Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Collabora oder OnlyOffice).
 
+### Neu in 0.5.1
+
+- **Ausrichten und Verteilen**: mehrere Objekte auswählen → „Ausrichten“ in der Kontextleiste: links/mittig/rechts, oben/mittig/unten,
+  ab drei Objekten waagrecht oder senkrecht mit gleichen Abständen verteilen. Gruppen (Tabellen, Flussdiagramm-Formen) bleiben ganz,
+  Rahmen nehmen ihren Inhalt mit, angedockte Pfeile laufen nach. Ein Klick = ein Schritt für Strg+Z
+
 ### Neu in 0.5.0 – aus Excalidraw übernommen
 
 - **Laserpointer** (Taste K) in der Werkzeugleiste – auch für Leser, die beim Besprechen etwas zeigen wollen
@@ -257,7 +263,7 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata, DMAIC, Process Mapping mit Spalten/Bahnen, OSI, Lakehouse, Größe ändern), Formauswahl am Pfeilende, Linien-Optionen, übernommener Linienstil, „Alles anzeigen“, Wertstrom-Größen, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-(153 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 61 Tests) für Rechte, Board-Suche, Bibliotheks-Daten,
+(155 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 66 Tests) für Rechte, Board-Suche, Ausrichten/Verteilen, Bibliotheks-Daten,
 Upload-Kontingent, Verbinder-Geometrie, Tabellen-Layout, Lean-Vorlagen und das Einfügen/Entfernen von Spalten und Bahnen. Bei jedem Push prüft GitHub Actions
 (`.github/workflows/ci.yml`) Typen, Einzeltests, Abhängigkeiten (`npm audit`), Build und den Endetest. Welche Prüfung wohin gehört: `docs/TESTS.md`. Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 

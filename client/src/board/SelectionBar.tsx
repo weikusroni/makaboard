@@ -3,7 +3,17 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { IconChild, IconDownload, IconExternal, IconHighlighter, IconMarker, IconOpen, IconPencilTip, IconPlus, IconSibling, IconTidy, IconTrash } from "../components/icons";
+import {
+  IconArrangeBottom,
+  IconArrangeHCenter,
+  IconArrangeLeft,
+  IconArrangeRight,
+  IconArrangeTop,
+  IconArrangeVCenter,
+  IconDistributeH,
+  IconDistributeV,
+  IconChild, IconDownload, IconExternal, IconHighlighter, IconMarker, IconOpen, IconPencilTip, IconPlus, IconSibling, IconTidy, IconTrash } from "../components/icons";
+import { arrangeSelection, selectionUnits, type ArrangeKind } from "../tools/arrange";
 import { isArrow, recolor } from "../tools/connect";
 import { flowData, flowFill, recolorFlow, selectedFlowLabel } from "../tools/flow";
 import { addMindmapNode, relayoutSelectedMindmap } from "../tools/mindmap";
@@ -14,10 +24,11 @@ import { isTableCell, tableCommand, tableIdOf, tableSelection } from "../tools/t
 import { isHighlight } from "../tools/textstyle";
 import { cardData, type CardData } from "./insert";
 import { canReact, myReactions, ReactionPicker } from "./Overlays";
+import { focusBoard } from "./focus";
 import { LineControls } from "./LineControls";
 import { TextControls } from "./TextControls";
 
-type Mode = "postit" | "mindmap" | "file" | "link" | "video" | "embed" | "table" | "arrow" | "shape" | "flow" | "frame" | "text" | "pen";
+type Mode = "multi" | "postit" | "mindmap" | "file" | "link" | "video" | "embed" | "table" | "arrow" | "shape" | "flow" | "frame" | "text" | "pen";
 
 const STROKES = ["#232427", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5"];
 const FILLS = ["#ffffff", "#fff3bf", "#d3f9d8", "#d0ebff", "#ffe3e3", "#e5dbff"];
@@ -46,6 +57,8 @@ interface Bar {
   ids: string[];
   color: string | null;
   elementId: string;
+  /** Anzahl Einheiten (Gruppe zählt als eine) – ab 2 lässt sich ausrichten, ab 3 verteilen */
+  units: number;
   /** Versionen der Auswahl samt Beschriftungen – damit die Leiste Änderungen (z. B. Schriftgröße) zeigt */
   ver: string;
 }
@@ -74,6 +87,8 @@ function computeBar(api: ExcalidrawImperativeAPI): Bar | null {
   else if (!mode && elements.every((el) => el.type === "freedraw")) mode = "pen";
   else if (!mode && elements.every((el) => (el.type === "text" && !tbOf(el)) || isHighlight(el))) mode = "text";
   if (!mode && elements.every((el) => PLAIN.has(el.type) && !tbOf(el))) mode = "shape";
+  const units = mode === "table" ? 1 : selectionUnits(all, selected).length;
+  if (!mode && units >= 2) mode = "multi";
   if (!mode) return null;
 
   // Bei Tabellen über der ganzen Tabelle, nicht über der Zelle – sonst verdeckt die Leiste die Zeile darüber
@@ -109,6 +124,7 @@ function computeBar(api: ExcalidrawImperativeAPI): Bar | null {
     ids: elements.map((el) => el.id),
     color: colors.size === 1 ? [...colors][0]! : null,
     elementId: elements[0]!.id,
+    units,
     ver,
   };
 }
@@ -146,6 +162,74 @@ function BarButton({ onClick, title, children }: { onClick: () => void; title: s
     <button type="button" className="bar-btn" title={title} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
       {children}
     </button>
+  );
+}
+
+const ARRANGE: { kind: ArrangeKind; label: string; Icon: (p: { size?: number }) => ReactNode }[] = [
+  { kind: "left", label: "Links ausrichten", Icon: IconArrangeLeft },
+  { kind: "hcenter", label: "Mittig ausrichten (waagrecht)", Icon: IconArrangeHCenter },
+  { kind: "right", label: "Rechts ausrichten", Icon: IconArrangeRight },
+  { kind: "distH", label: "Waagrecht verteilen – gleiche Abstände", Icon: IconDistributeH },
+  { kind: "top", label: "Oben ausrichten", Icon: IconArrangeTop },
+  { kind: "vcenter", label: "Mittig ausrichten (senkrecht)", Icon: IconArrangeVCenter },
+  { kind: "bottom", label: "Unten ausrichten", Icon: IconArrangeBottom },
+  { kind: "distV", label: "Senkrecht verteilen – gleiche Abstände", Icon: IconDistributeV },
+];
+
+/** Ausrichten-Knopf mit Auswahl (wie in Miro): sechs Kanten/Mitten, ab drei Objekten auch verteilen. */
+function ArrangeMenu({ api, units, below }: { api: ExcalidrawImperativeAPI; units: number; below: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <span className="bar-arrange" ref={ref}>
+      <button
+        type="button"
+        className={`bar-btn${open ? " on" : ""}`}
+        title="Ausrichten und verteilen"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <IconArrangeLeft size={17} /> Ausrichten
+      </button>
+      {open && (
+        <div className={`arrange-menu ${below ? "below" : "above"}`} role="menu" aria-label="Ausrichten und verteilen">
+          {ARRANGE.map(({ kind, label, Icon }) => {
+            const disabled = (kind === "distH" || kind === "distV") && units < 3;
+            return (
+              <button
+                key={kind}
+                type="button"
+                role="menuitem"
+                className="bar-btn bar-icon"
+                title={disabled ? `${label} (ab drei Objekten)` : label}
+                aria-label={label}
+                disabled={disabled}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  arrangeSelection(api, kind);
+                  focusBoard(); // Strg+Z soll direkt danach wirken
+                }}
+              >
+                <Icon size={18} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </span>
   );
 }
 
@@ -370,7 +454,9 @@ export function SelectionBar({
       </BarButton>
     );
   }
-  if (!content) return null;
+  if (bar.mode === "multi") content = <></>;
+  const arrange = bar.units >= 2 && bar.mode !== "table";
+  if (!content && !arrange) return null;
 
   return (
     <div
@@ -382,6 +468,12 @@ export function SelectionBar({
       aria-label="Auswahl"
     >
       {content}
+      {arrange && (
+        <>
+          {bar.mode !== "multi" && <span className="bar-sep" />}
+          <ArrangeMenu api={api} units={bar.units} below={bar.below} />
+        </>
+      )}
       {reactable && (
         <>
           <span className="bar-sep" />

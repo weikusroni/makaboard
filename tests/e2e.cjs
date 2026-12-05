@@ -1680,6 +1680,45 @@ async function socketFor(context) {
       check(vLaser === "laser" && vHits === 1, "Leser: Laserpointer und Suche verfügbar", JSON.stringify({ vLaser, vHits }));
       await a.request.delete(`${APP}/api/boards/${boardId}/members/${encodeURIComponent("berta@example.com")}`, { headers: { Origin: APP } });
 
+      // Ausrichten und Verteilen über die Kontextleiste (Mehrfachauswahl), ein Schritt für Strg+Z
+      for (const t of ["Ausr 1", "Ausr 2", "Ausr 3"]) await addPostit(a, "Blau", t);
+      const ids = await a.evaluate(() => {
+        const api = window.__tb.api;
+        const all = api.getSceneElements();
+        const notes = ["Ausr 1", "Ausr 2", "Ausr 3"].map((t) => all.find((e) => e.id === all.find((x) => x.type === "text" && x.originalText === t).containerId));
+        const pos = [[0, 0], [260, 90], [700, -40]];
+        const base = { x: notes[0].x + 2000, y: notes[0].y + 2000 };
+        const moved = new Map();
+        notes.forEach((n, i) => {
+          const dx = base.x + pos[i][0] - n.x, dy = base.y + pos[i][1] - n.y;
+          for (const e of all) if (e.id === n.id || e.containerId === n.id) moved.set(e.id, { ...e, x: e.x + dx, y: e.y + dy, version: e.version + 1, versionNonce: e.versionNonce + 1 });
+        });
+        api.updateScene({ elements: api.getSceneElementsIncludingDeleted().map((e) => moved.get(e.id) || e), captureUpdate: "IMMEDIATELY" });
+        const fresh = api.getSceneElements().filter((e) => notes.some((n) => n.id === e.id));
+        api.scrollToContent(fresh, { fitToViewport: true, viewportZoomFactor: 0.6, animate: false });
+        api.updateScene({ appState: { selectedElementIds: Object.fromEntries(notes.map((n) => [n.id, true])) } });
+        return notes.map((n) => n.id);
+      });
+      await a.locator(".selection-bar").getByRole("button", { name: "Ausrichten" }).click();
+      await a.getByRole("menuitem", { name: "Oben ausrichten" }).click();
+      await sleep(300);
+      await a.getByRole("menuitem", { name: /^Waagrecht verteilen/ }).click();
+      await sleep(400);
+      const geo = (page) => page.evaluate((list) => {
+        const all = window.__tb.api.getSceneElements();
+        const n = list.map((id) => all.find((e) => e.id === id)).sort((p, q) => p.x - q.x);
+        const label = (id) => all.find((e) => e.containerId === id);
+        return { ys: n.map((e) => Math.round(e.y)), gaps: [Math.round(n[1].x - n[0].x - n[0].width), Math.round(n[2].x - n[1].x - n[1].width)], textFollows: n.every((e) => label(e.id).y > e.y && label(e.id).y < e.y + e.height) };
+      }, ids);
+      const g1 = await geo(a);
+      check(new Set(g1.ys).size === 1 && Math.abs(g1.gaps[0] - g1.gaps[1]) <= 1 && g1.textFollows, "Ausrichten: oben bündig, gleich verteilt, Text wandert mit", JSON.stringify(g1));
+      // (Esc nicht drücken: Abwählen landet in Excalidraws Verlauf und wäre der erste Rückgängig-Schritt)
+      await a.keyboard.press("Control+z");
+      await sleep(300);
+      const g2 = await geo(a);
+      check(new Set(g2.ys).size === 1 && Math.abs(g2.gaps[0] - g2.gaps[1]) > 1, "Ausrichten: Strg+Z nimmt nur den letzten Schritt zurück", JSON.stringify(g2));
+      await a.screenshot({ path: `${SHOTS}/04e-ausrichten.png` });
+
       // Bibliothek: pro Person auf dem Server, nur eigene, Daten werden geprüft
       const item = (id) => ({ id, status: "unpublished", created: Date.now(), elements: [{ id: `${id}-r`, type: "rectangle", x: 0, y: 0, width: 120, height: 80, strokeColor: "#1e1e1e", backgroundColor: "#fff27a", fillStyle: "solid" }] });
       const put = (page, body, origin = APP) => page.request.put(`${APP}/api/library`, { data: body, headers: { Origin: origin } });

@@ -3042,3 +3042,37 @@ table.members select {
 .search-hit-text {
   overflow-wrap: anywhere;
 }
+
+/* ---------- Ausrichten / Verteilen (Kontextleiste) ---------- */
+.bar-arrange {
+  position: relative;
+  pointer-events: auto;
+}
+.arrange-menu {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 2px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.arrange-menu.above {
+  bottom: calc(100% + 10px);
+}
+.arrange-menu.below {
+  top: calc(100% + 10px);
+}
+.arrange-menu .bar-btn {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+}
+.arrange-menu .bar-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

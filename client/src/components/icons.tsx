@@ -223,6 +223,47 @@ export const IconEraser = (p: P) => (
     <path d="M8 20h12M5.5 15.5l9-9a2 2 0 012.8 0l1.2 1.2a2 2 0 010 2.8L11 18H8z" />
   </Icon>
 );
+/* Ausrichten/Verteilen: Linie = Bezugskante, Balken = Objekte */
+export const IconArrangeLeft = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 3v18M8 7h9v3H8zM8 14h12v3H8z" />
+  </Icon>
+);
+export const IconArrangeHCenter = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 3v18M7 7h10v3H7zM5 14h14v3H5z" />
+  </Icon>
+);
+export const IconArrangeRight = (p: P) => (
+  <Icon {...p}>
+    <path d="M20 3v18M7 7h9v3H7zM4 14h12v3H4z" />
+  </Icon>
+);
+export const IconArrangeTop = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 4h18M7 8v9h3V8zM14 8v12h3V8z" />
+  </Icon>
+);
+export const IconArrangeVCenter = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 12h18M7 7v10h3V7zM14 5v14h3V5z" />
+  </Icon>
+);
+export const IconArrangeBottom = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 20h18M7 7v9h3V7zM14 4v12h3V4z" />
+  </Icon>
+);
+export const IconDistributeH = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 4v16M21 4v16M8 8h3v8H8zM13 8h3v8h-3z" />
+  </Icon>
+);
+export const IconDistributeV = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 3h16M4 21h16M8 8h8v3H8zM8 13h8v3H8z" />
+  </Icon>
+);
 export const IconSearch = (p: P) => (
   <Icon {...p}>
     <path d="M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20" />
