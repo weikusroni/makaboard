@@ -50,6 +50,10 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 **6. Vorlage „Retrospektive“**
 > Prompt: „Ergänze in der Werkzeugleiste (client/src/board/Toolbar.tsx) einen Button ‚Vorlage‘, der drei Rahmen ‚Gut gelaufen‘, ‚Verbessern‘, ‚Maßnahmen‘ nebeneinander einfügt (convertToExcalidrawElements, type frame).“
 
+**6b. Suche: nur Post-its**
+> Prompt: „Ergänze in client/src/board/SearchPanel.tsx einen Schalter ‚nur Post-its‘, der die Treffer von searchScene (client/src/tools/search.ts) auf kind ‚Post-it‘ filtert. Ergänze eine Prüfung in tests/unit/search.test.ts.“
+> Lernziel: reine Logik (search.ts) von der Oberfläche trennen und einzeln testen.
+
 ## Stufe 3 – mit Server (gemeinsam mit dem Entwickler)
 
 **7. Board duplizieren** – Button auf der Board-Karte in der Übersicht, neuer API-Endpunkt in `server/src/api.ts`.

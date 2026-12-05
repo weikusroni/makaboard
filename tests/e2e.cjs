@@ -386,7 +386,7 @@ async function socketFor(context) {
     const c = otto.page;
     await openBoard(c, boardId);
     check((await waitForCount(c, 56)) === 56, "Otto sieht das Board", `${await elementCount(c)} Elemente`);
-    check((await c.locator(".toolbar").count()) === 0, "Otto hat keine Werkzeugleiste");
+    check((await c.locator(".toolbar:not(.viewer-toolbar)").count()) === 0 && (await c.locator(".viewer-toolbar").count()) === 1, "Otto hat keine Werkzeugleiste (nur Verschieben/Laserpointer)");
     check(await c.getByText("Nur lesen").isVisible(), "Otto sieht Hinweis „Nur lesen“");
     const viewMode = await c.evaluate(() => window.__tb.api.getAppState().viewModeEnabled);
     check(viewMode === true, "Zeichenfläche für Otto im Lesemodus");
@@ -635,7 +635,7 @@ async function socketFor(context) {
     check((await d.locator(".board-card-title").allInnerTexts()).includes("Workshop Linie 3"), "Berta findet das Board unter „Mit mir geteilt“");
     check((await d.request.get(`${APP}/api/rooms/${roomId}`)).status() === 404, "Berta sieht den Raum nicht – nur das geteilte Board");
     await openBoard(d, boardId);
-    check((await d.getByText("Nur lesen").isVisible()) && (await d.locator(".toolbar").count()) === 0, "Berta kann nur lesen");
+    check((await d.getByText("Nur lesen").isVisible()) && (await d.locator(".toolbar:not(.viewer-toolbar)").count()) === 0, "Berta kann nur lesen");
     check((await d.locator(".board-title-room").innerText()) === "Mit mir geteilt", "Zurück-Link führt Berta zu „Mit mir geteilt“");
 
     // 7f) Reaktionen: Berta (nur Lesen) reagiert auf ein Post-it, Markus sieht es und reagiert mit
@@ -1636,6 +1636,78 @@ async function socketFor(context) {
       check(hits.length >= 8 && hits.every(Boolean), "Kontextleiste: Farbfelder und Knöpfe mit ≥ 40 px hoher Trefferfläche", JSON.stringify(hits));
       await lp.close();
       await a.request.delete(`${APP}/api/rooms/${created.id}`, { headers: { Origin: APP } });
+    }
+
+    // 7c) Aus Excalidraw übernommen: Laserpointer, deutsche Suche, persönliche Bibliothek
+    {
+      await openBoard(a, boardId);
+      await a.locator(".toolbar").getByRole("button", { name: /^Laserpointer/ }).click();
+      const laser = await a.evaluate(() => window.__tb.api.getAppState().activeTool.type);
+      check(laser === "laser", "Laserpointer in der Werkzeugleiste (Taste K)", laser);
+      await a.evaluate(() => window.__tb.api.setActiveTool({ type: "selection" }));
+
+      await addPostit(a, "Gelb", "Suchziel Xylophon");
+      await a.keyboard.press("Control+f");
+      await a.waitForSelector(".search-panel input", { timeout: 5000 });
+      const exSidebar = await a.locator(".default-sidebar").count();
+      check(exSidebar === 0, "Strg+F öffnet die eigene Suche statt Excalidraws englischer Seitenleiste", String(exSidebar));
+      await a.keyboard.type("XYLO");
+      await a.waitForSelector(".search-hit", { timeout: 5000 });
+      const hitText = await a.locator(".search-hit").first().innerText();
+      await a.keyboard.press("Enter");
+      await sleep(500);
+      const picked = await a.evaluate(() => {
+        const api = window.__tb.api;
+        const sel = Object.keys(api.getAppState().selectedElementIds);
+        const els = api.getSceneElements();
+        const text = els.find((e) => e.type === "text" && sel.includes(e.containerId));
+        return { n: sel.length, text: text ? text.originalText : "" };
+      });
+      check(/Post-it/.test(hitText) && picked.n === 1 && picked.text === "Suchziel Xylophon", "Suche: Treffer (groß/klein egal) anspringen und auswählen", JSON.stringify({ hitText, picked }));
+      await a.keyboard.press("Escape");
+      await a.waitForSelector(".search-panel", { state: "detached", timeout: 3000 });
+      check(true, "Suche schließt mit Esc");
+
+      // Leserin Berta (Board wieder nur lesend geteilt): Laserpointer und Suche gehen auch ohne Schreibrecht
+      await a.request.put(`${APP}/api/boards/${boardId}/members`, { data: { principal: "berta@example.com", role: "viewer" }, headers: { Origin: APP } });
+      await openBoard(d, boardId);
+      await d.locator(".viewer-toolbar").getByRole("button", { name: /^Laserpointer/ }).click();
+      const vLaser = await d.evaluate(() => window.__tb.api.getAppState().activeTool.type);
+      await d.keyboard.press("Control+f");
+      await d.waitForSelector(".search-panel input", { timeout: 5000 });
+      await d.keyboard.type("xylophon");
+      const vHits = await d.locator(".search-hit").count();
+      check(vLaser === "laser" && vHits === 1, "Leser: Laserpointer und Suche verfügbar", JSON.stringify({ vLaser, vHits }));
+      await a.request.delete(`${APP}/api/boards/${boardId}/members/${encodeURIComponent("berta@example.com")}`, { headers: { Origin: APP } });
+
+      // Bibliothek: pro Person auf dem Server, nur eigene, Daten werden geprüft
+      const item = (id) => ({ id, status: "unpublished", created: Date.now(), elements: [{ id: `${id}-r`, type: "rectangle", x: 0, y: 0, width: 120, height: 80, strokeColor: "#1e1e1e", backgroundColor: "#fff27a", fillStyle: "solid" }] });
+      const put = (page, body, origin = APP) => page.request.put(`${APP}/api/library`, { data: body, headers: { Origin: origin } });
+      await put(c, { libraryItems: [] });
+      const saved = await put(a, { libraryItems: [item("lib-a")] });
+      const mine = await (await a.request.get(`${APP}/api/library`)).json();
+      const others = await (await c.request.get(`${APP}/api/library`)).json();
+      check(saved.status() === 200 && mine.libraryItems.length === 1 && others.libraryItems.length === 0, "Bibliothek: gespeichert pro Person, andere sehen sie nicht", JSON.stringify({ s: saved.status(), mine: mine.libraryItems.length, others: others.libraryItems.length }));
+      const bad = await put(a, { libraryItems: [{ id: "x", status: "unpublished", created: 1, elements: [] }] });
+      const cross = await put(a, { libraryItems: [] }, "https://evil.example");
+      check(bad.status() === 400 && cross.status() === 403, "Bibliothek: ungültige Daten und fremde Herkunft abgewiesen", `${bad.status()}/${cross.status()}`);
+      await openBoard(a, boardId);
+      await sleep(800);
+      await a.evaluate((it) => window.__tb.api.updateLibrary({ libraryItems: [it], merge: true }), item("lib-b"));
+      let count = 0;
+      for (let i = 0; i < 40 && count !== 2; i += 1) {
+        await sleep(250);
+        count = (await (await a.request.get(`${APP}/api/library`)).json()).libraryItems.length;
+      }
+      await openBoard(a, boardId);
+      await a.locator(".default-sidebar-trigger").click();
+      await a.waitForSelector(".library-unit", { timeout: 5000 }).catch(() => undefined);
+      const units = await a.locator(".library-unit").count();
+      const browse = (await a.locator(".library-menu-browse-button").isVisible().catch(() => false)) || (await a.locator(".default-sidebar .sidebar-triggers").isVisible().catch(() => false)) || (await a.getByText("Excalidraw Bibliothek").isVisible().catch(() => false));
+      check(count === 2 && units >= 2 && !browse, "Bibliothek: Baustein aus dem Board bleibt nach Neuladen; kein Link zu excalidraw.com, keine englische Suche", JSON.stringify({ count, units, browse }));
+      await a.screenshot({ path: `${SHOTS}/04d-bibliothek.png` });
+      await put(a, { libraryItems: [] });
+      await openBoard(a, boardId);
     }
 
     // 8) Übersicht + Abmelden

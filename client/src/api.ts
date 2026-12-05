@@ -161,6 +161,8 @@ export const api = {
     request<{ ok: true }>("DELETE", `/api/rooms/${enc(roomId)}/members/${enc(principal)}`),
 
   createBoard: (roomId: string, name: string) => request<{ id: string }>("POST", `/api/rooms/${enc(roomId)}/boards`, { name }),
+  library: () => request<{ libraryItems: unknown[] }>("GET", "/api/library"),
+  saveLibrary: (libraryItems: readonly unknown[]) => request<{ ok: true; count: number }>("PUT", "/api/library", { libraryItems }),
   board: (id: string) => request<BoardInfo>("GET", `/api/boards/${enc(id)}`),
   renameBoard: (id: string, name: string) => request<{ ok: true }>("PATCH", `/api/boards/${enc(id)}`, { name }),
   deleteBoard: (id: string) => request<{ ok: true }>("DELETE", `/api/boards/${enc(id)}`),

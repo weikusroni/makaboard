@@ -33,8 +33,15 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 
 **Power BI:** Bericht in Power BI öffnen und die Adresse aus dem Browser einfügen – oder *Datei → Bericht einbetten → Website oder Portal* und den Link bzw. den iframe-Code einfügen. Jeder sieht den Bericht mit dem **eigenen** Microsoft-Konto und den eigenen Power-BI-Rechten; MakaBoard speichert keine Daten daraus. Voraussetzung: MakaBoard läuft über **HTTPS**, und der Browser darf sich in eingebetteten Seiten bei Microsoft anmelden (bei Edge/Chrome mit Firmenkonto üblich). „Im Web veröffentlichen“-Links (`/view?r=…`) funktionieren ohne Anmeldung – nur für öffentliche Daten verwenden.
 
-**Noch nicht enthalten** (Miro hat das): Vorlagen-Bibliothek, Abstimmungen, Timer, Präsentationsmodus, Kommentare, Versionsverlauf pro Board,
+**Noch nicht enthalten** (Miro hat das): Abstimmungen, Timer, Präsentationsmodus, Kommentare, Versionsverlauf pro Board,
 Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Collabora oder OnlyOffice).
+
+### Neu in 0.5.0 – aus Excalidraw übernommen
+
+- **Laserpointer** (Taste K) in der Werkzeugleiste – auch für Leser, die beim Besprechen etwas zeigen wollen
+- **Suche** (Strg+F oder Menü): deutsche Trefferliste über Texte, Post-its, Tabellen, Rahmen-Namen, Dateien und Links; Enter springt weiter, Umschalt+Enter zurück
+- **Persönliche Bibliothek** (oben rechts): Auswahl als Baustein ablegen und in jedes Board ziehen – gespeichert pro Person auf dem Server.
+  Bilder in Bausteinen werden nicht mitgespeichert. Links zu excalidraw.com (Durchsuchen, Veröffentlichen) sind ausgeblendet, damit Inhalte im eigenen System bleiben
 
 ### Neu in 0.4.9
 
@@ -250,7 +257,7 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata, DMAIC, Process Mapping mit Spalten/Bahnen, OSI, Lakehouse, Größe ändern), Formauswahl am Pfeilende, Linien-Optionen, übernommener Linienstil, „Alles anzeigen“, Wertstrom-Größen, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-(145 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 56 Tests) für Rechte,
+(153 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 61 Tests) für Rechte, Board-Suche, Bibliotheks-Daten,
 Upload-Kontingent, Verbinder-Geometrie, Tabellen-Layout, Lean-Vorlagen und das Einfügen/Entfernen von Spalten und Bahnen. Bei jedem Push prüft GitHub Actions
 (`.github/workflows/ci.yml`) Typen, Einzeltests, Abhängigkeiten (`npm audit`), Build und den Endetest. Welche Prüfung wohin gehört: `docs/TESTS.md`. Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 

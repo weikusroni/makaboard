@@ -223,6 +223,16 @@ export const IconEraser = (p: P) => (
     <path d="M8 20h12M5.5 15.5l9-9a2 2 0 012.8 0l1.2 1.2a2 2 0 010 2.8L11 18H8z" />
   </Icon>
 );
+export const IconSearch = (p: P) => (
+  <Icon {...p}>
+    <path d="M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20" />
+  </Icon>
+);
+export const IconLaser = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 20l7-7M13.5 10.5a2.5 2.5 0 103.5-3.5 2.5 2.5 0 00-3.5 3.5zM18.5 4.5l1-1M20 9h1.5M15 3V1.5" />
+  </Icon>
+);
 export const IconAlignLeft = (p: P) => (
   <Icon {...p}>
     <path d="M4 6h16M4 10h10M4 14h16M4 18h10" />

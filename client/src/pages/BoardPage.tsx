@@ -12,7 +12,7 @@ import { AttachmentViewer, canView, LinkDialog } from "../board/dialogs";
 import { MindmapDialog } from "../board/MindmapDialog";
 import { ConnectHandles } from "../board/ConnectHandles";
 import { SnapPoints, useConnectors } from "../board/Connectors";
-import { Toolbar } from "../board/Toolbar";
+import { Toolbar, ViewerToolbar } from "../board/Toolbar";
 import { insertFiles, insertLink, type BoardContext, type CardData, type FileCardData, type Point, type Toast } from "../board/insert";
 import { isPowerBiEmbedUrl, parseHttpUrl, powerBiEmbed } from "../board/kinds";
 import { PresenceTags, ReactionLayer } from "../board/Overlays";
@@ -38,6 +38,8 @@ import { useLeanFrames } from "../board/useLeanFrames";
 import { GridHandles } from "../board/GridHandles";
 import { TableHandles } from "../board/TableHandles";
 import { ZoomFit } from "../board/ZoomFit";
+import { useLibrary } from "../board/useLibrary";
+import { SearchPanel } from "../board/SearchPanel";
 
 const STATUS_TEXT: Record<CollabStatus, string> = {
   connecting: "Verbinde …",
@@ -87,6 +89,9 @@ export default function BoardPage() {
   const [infoError, setInfoError] = useState<string | null>(null);
   const [excalidraw, setExcalidraw] = useState<ExcalidrawImperativeAPI | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [empty, setEmpty] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -127,6 +132,9 @@ export default function BoardPage() {
       window.setTimeout(() => setToasts((list) => list.filter((t) => t !== toast)), toast.kind === "error" ? 9000 : 3500);
     }
   }, []);
+
+  const libraryError = useCallback((text: string) => notify({ key: "library", kind: "error", text }), [notify]);
+  useLibrary(excalidraw, libraryError);
 
   const context = useMemo<BoardContext | null>(
     () => (excalidraw ? { api: excalidraw, boardId, maxBytes: config.maxAttachmentMb * 1024 * 1024, notify } : null),
@@ -289,6 +297,9 @@ export default function BoardPage() {
           <MainMenu>
             <MainMenu.Item onSelect={() => navigate(backTo)}>Zurück zur Übersicht</MainMenu.Item>
             <MainMenu.Item onSelect={() => setDialog({ kind: "share" })}>Board teilen</MainMenu.Item>
+            <MainMenu.Item onSelect={openSearch} shortcut="Strg+F">
+              Auf dem Board suchen
+            </MainMenu.Item>
             <MainMenu.Separator />
             <MainMenu.DefaultItems.SaveAsImage />
             <MainMenu.DefaultItems.Export />
@@ -367,6 +378,8 @@ export default function BoardPage() {
             onLean={(kind) => void insertLean(excalidraw, kind)}
           />
         )}
+        {!editable && excalidraw && <ViewerToolbar api={excalidraw} />}
+        <SearchPanel api={collab.loaded ? excalidraw : null} editable={editable} open={searchOpen} onOpen={openSearch} onClose={closeSearch} />
 
         {(toasts.length > 0 || collabToast) && (
           <div className="toasts" aria-live="polite">

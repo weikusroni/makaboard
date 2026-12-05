@@ -80,6 +80,45 @@ apiRouter.get(
   }),
 );
 
+/** Persönliche Bibliothek (Excalidraw-Bausteine): gehört nur der angemeldeten Person. */
+export const LIBRARY_MAX_ITEMS = 500;
+export const LIBRARY_MAX_BYTES = 900_000;
+export const libraryItemSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    status: z.enum(["published", "unpublished"]),
+    created: z.number().finite(),
+    name: z.string().max(200).optional(),
+    elements: z.array(z.record(z.string(), z.unknown())).min(1).max(2000),
+  })
+  .passthrough();
+export const librarySchema = z.object({ libraryItems: z.array(libraryItemSchema).max(LIBRARY_MAX_ITEMS, `Höchstens ${LIBRARY_MAX_ITEMS} Bausteine`) });
+
+apiRouter.get(
+  "/library",
+  handle(async (req, res) => {
+    const u = user(req);
+    const { rows } = await query<{ items: unknown[] }>("select items from user_library where user_id = $1", [u.id]);
+    res.json({ libraryItems: rows[0]?.items ?? [] });
+  }),
+);
+
+apiRouter.put(
+  "/library",
+  handle(async (req, res) => {
+    const u = user(req);
+    const { libraryItems } = parse(librarySchema, req.body);
+    const json = JSON.stringify(libraryItems);
+    if (Buffer.byteLength(json) > LIBRARY_MAX_BYTES) throw new HttpError(413, "Bibliothek zu groß – bitte Bausteine entfernen");
+    await query(
+      `insert into user_library (user_id, items, updated_at) values ($1, $2::jsonb, now())
+       on conflict (user_id) do update set items = excluded.items, updated_at = now()`,
+      [u.id, json],
+    );
+    res.json({ ok: true, count: libraryItems.length });
+  }),
+);
+
 apiRouter.get(
   "/users",
   handle(async (req, res) => {

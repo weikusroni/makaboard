@@ -23,7 +23,8 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
    PDF öffnen, YouTube-Link, Power-BI-Bericht, Flussdiagramm mit verbundenen Formen, Textformat (fett/kursiv/unterstrichen),
    Problemlösungsstory, Kata-Storyboard, DMAIC, Makigami, Process Mapping, OSI-Referenzmodell und Data Lakehouse
    (Lean-Werkzeuge) einfügen, bekleben, am Rahmen verschieben und größer ziehen, Spalte/Bahn per + / − einfügen und entfernen; Pfeil ins Leere ziehen (Formauswahl), Linie rechtwinklig/gepunktet stellen,
-   „Alles“ neben dem Zoom, Wertstrom-Gerüst klein/mittel/groß.
+   „Alles“ neben dem Zoom, Wertstrom-Gerüst klein/mittel/groß, Laserpointer (K), Suche (Strg+F), Baustein in die Bibliothek legen und
+   nach Neuladen in einem anderen Board wiederfinden.
 
 ## Bitte prüfen
 
@@ -36,6 +37,8 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
 - Fett/kursiv/unterstrichen sind eigene Schriftdateien (`client/src/fonts/`, SIL OFL) – sie werden vom eigenen Server geladen
 - Power BI: MakaBoard muss über **HTTPS** laufen; die Clients müssen `app.powerbi.com` und `login.microsoftonline.com` erreichen
   und die Anmeldung in eingebetteten Seiten zulassen (Edge/Chrome mit Firmenkonto: Standard). Rechte bleiben in Power BI.
+
+- Bibliothek: pro Person höchstens 500 Bausteine / 0,9 MB in der Datenbank (Tabelle `user_library`), Teil des normalen Backups.
 
 ## Zum Mitentwickeln für Fachanwender
 

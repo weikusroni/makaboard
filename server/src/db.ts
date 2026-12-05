@@ -125,6 +125,17 @@ const migrations: { version: number; name: string; sql: string }[] = [
       create unique index rooms_personal_owner_idx on rooms (personal_owner) where personal_owner is not null;
     `,
   },
+  {
+    version: 4,
+    name: "Persönliche Bibliothek",
+    sql: `
+      create table user_library (
+        user_id uuid primary key references users(id) on delete cascade,
+        items jsonb not null default '[]'::jsonb,
+        updated_at timestamptz not null default now()
+      );
+    `,
+  },
 ];
 
 export async function migrate() {

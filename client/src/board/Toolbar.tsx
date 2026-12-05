@@ -11,6 +11,7 @@ import {
   IconHand,
   IconHighlighter,
   IconLine,
+  IconLaser,
   IconLink,
   IconMindmap,
   IconPaperclip,
@@ -34,7 +35,7 @@ export const POSTIT_DRAG_TYPE = "application/x-makaboard-postit";
 export const FLOW_DRAG_TYPE = "application/x-makaboard-shape";
 export const VSM_DRAG_TYPE = "application/x-makaboard-vsm";
 
-type Tool = "selection" | "hand" | "text" | "rectangle" | "ellipse" | "diamond" | "arrow" | "line" | "freedraw" | "frame" | "eraser";
+type Tool = "selection" | "hand" | "text" | "rectangle" | "ellipse" | "diamond" | "arrow" | "line" | "freedraw" | "frame" | "eraser" | "laser";
 type Flyout = "postit" | "shapes" | "pen" | "vsm" | "lean" | null;
 
 const PEN_ICON = { pen: IconPen, pencil: IconPencilTip, marker: IconHighlighter } as const;
@@ -392,6 +393,9 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
       <ToolButton label="Radierer" keyHint="E" active={tool === "eraser"} onClick={() => use("eraser")}>
         <IconEraser size={22} />
       </ToolButton>
+      <ToolButton label="Laserpointer – zeigt allen kurz, wohin du deutest" keyHint="K" active={tool === "laser"} onClick={() => use("laser")}>
+        <IconLaser size={22} />
+      </ToolButton>
       <span className="tool-sep" />
 
       <ToolButton label="Tabelle – Doppelklick bearbeitet eine Zelle, Tab springt weiter" onClick={run(onTable)}>
@@ -499,6 +503,26 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
           if (files.length) onFiles(files);
         }}
       />
+    </div>
+  );
+}
+
+/** Leser: nur Verschieben und Laserpointer (zeigen ist auch ohne Schreibrecht erlaubt). */
+export function ViewerToolbar({ api }: { api: ExcalidrawImperativeAPI }) {
+  const [tool, setTool] = useState<string>(api.getAppState().activeTool.type);
+  useEffect(() => api.onChange((_els, s) => setTool(s.activeTool.type)), [api]);
+  const use = (t: "hand" | "laser") => {
+    api.setActiveTool({ type: t });
+    focusBoard();
+  };
+  return (
+    <div className="toolbar viewer-toolbar" role="toolbar" aria-label="Werkzeuge" aria-orientation="vertical">
+      <ToolButton label="Verschieben" keyHint="H" active={tool !== "laser"} onClick={() => use("hand")}>
+        <IconHand size={22} />
+      </ToolButton>
+      <ToolButton label="Laserpointer – zeigt allen kurz, wohin du deutest" keyHint="K" active={tool === "laser"} onClick={() => use("laser")}>
+        <IconLaser size={22} />
+      </ToolButton>
     </div>
   );
 }
