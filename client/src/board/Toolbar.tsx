@@ -27,6 +27,7 @@ import {
 import { FLOW_ORDER, FLOW_SHAPES, flowPreview, type FlowKind } from "../tools/flow";
 import { applyPen, loadPen, PEN_ORDER, PENS, restoreShapeDefaults, savePen, SIZE_LABELS, type PenSettings } from "../tools/pen";
 import { lastPostitColor, POSTIT_COLORS } from "../tools/postit";
+import { cleanKuerzel, initialsOf, loadStampPrefs, saveStampPrefs, stampAuthor, stampText, type StampPrefs } from "../tools/stamp";
 import { previewSvg } from "../tools/preview";
 import { VSM_GROUPS, VSM_TEMPLATES, vsmPreview, vsmTemplatePreview, type VsmKind, type VsmSize } from "../tools/vsm";
 import { LEAN_ITEMS, leanPreview, type LeanKind } from "../tools/lean";
@@ -109,6 +110,44 @@ function ToolButton({
   );
 }
 
+/**
+ * Vermerk auf neuen Post-its: Datum und/oder Kürzel. Gilt nur beim Anlegen – nachträglich lässt sich nichts
+ * einschalten, damit anonym angelegte Post-its anonym bleiben.
+ */
+function StampToggles({ prefs, onChange }: { prefs: StampPrefs; onChange: (p: StampPrefs) => void }) {
+  const auto = initialsOf(stampAuthor());
+  const preview = stampText(prefs, stampAuthor());
+  const chip = (on: boolean, label: string, toggle: () => void) => (
+    <button type="button" role="menuitemcheckbox" aria-checked={on} className={`stamp-chip${on ? " on" : ""}`} onClick={toggle}>
+      <span className="stamp-check" aria-hidden="true" />
+      {label}
+    </button>
+  );
+  return (
+    <div className="postit-stamp" role="group" aria-label="Vermerk auf neuen Post-its">
+      <div className="palette-title">Auf neuen Post-its vermerken</div>
+      <div className="stamp-row">
+        {chip(prefs.date, "Datum", () => onChange({ ...prefs, date: !prefs.date }))}
+        {chip(prefs.initials, "Kürzel", () => onChange({ ...prefs, initials: !prefs.initials }))}
+        <input
+          className="stamp-kuerzel"
+          value={prefs.kuerzel}
+          placeholder={auto || "MW"}
+          maxLength={4}
+          aria-label="Eigenes Kürzel (leer = aus dem Namen)"
+          title="Eigenes Kürzel – leer lassen für die Anfangsbuchstaben des Namens"
+          disabled={!prefs.initials}
+          onChange={(e) => onChange({ ...prefs, kuerzel: cleanKuerzel(e.target.value) })}
+        />
+      </div>
+      <div className="stamp-preview" aria-live="polite">
+        {preview ? <span className="stamp-sample">{preview}</span> : "Ohne Vermerk – Post-its bleiben anonym"}
+      </div>
+      <p className="palette-hint">Gilt nur beim Anlegen. Später lässt sich nichts nachtragen.</p>
+    </div>
+  );
+}
+
 /** Eine Werkzeugleiste links wie in Miro: Zeichenwerkzeuge und alles zum Einfügen an einem Ort. */
 export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onTable, onVsm, onLean }: ToolbarProps) {
   const [tool, setTool] = useState<string>(api.getAppState().activeTool.type);
@@ -116,6 +155,11 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
   const [color, setColor] = useState(lastPostitColor);
   const [shape, setShape] = useState<"rectangle" | "ellipse" | "diamond">("rectangle");
   const [pen, setPen] = useState<PenSettings>(loadPen);
+  const [stamp, setStamp] = useState<StampPrefs>(loadStampPrefs);
+  const updateStamp = (next: StampPrefs) => {
+    setStamp(next);
+    saveStampPrefs(next);
+  };
   const ref = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const prevTool = useRef(tool);
@@ -198,6 +242,9 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
       <ToolButton label="Auswählen" keyHint="V" active={tool === "selection"} onClick={() => use("selection")}>
         <IconCursor size={22} />
       </ToolButton>
+      <ToolButton label="Laserpointer – zeigt allen kurz, wohin du deutest" keyHint="K" active={tool === "laser"} onClick={() => use("laser")}>
+        <IconLaser size={22} />
+      </ToolButton>
       <ToolButton label="Verschieben" keyHint="H" active={tool === "hand"} onClick={() => use("hand")}>
         <IconHand size={22} />
       </ToolButton>
@@ -246,6 +293,7 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
                 />
               ))}
             </div>
+            <StampToggles prefs={stamp} onChange={updateStamp} />
           </div>
         )}
       </div>
@@ -392,9 +440,6 @@ export function Toolbar({ api, onPostit, onFlow, onMindmap, onFiles, onLink, onT
       </ToolButton>
       <ToolButton label="Radierer" keyHint="E" active={tool === "eraser"} onClick={() => use("eraser")}>
         <IconEraser size={22} />
-      </ToolButton>
-      <ToolButton label="Laserpointer – zeigt allen kurz, wohin du deutest" keyHint="K" active={tool === "laser"} onClick={() => use("laser")}>
-        <IconLaser size={22} />
       </ToolButton>
       <span className="tool-sep" />
 

@@ -40,6 +40,8 @@ import { TableHandles } from "../board/TableHandles";
 import { ZoomFit } from "../board/ZoomFit";
 import { useLibrary } from "../board/useLibrary";
 import { SearchPanel } from "../board/SearchPanel";
+import { usePostitStamps } from "../board/usePostitStamps";
+import { setStampAuthor } from "../tools/stamp";
 
 const STATUS_TEXT: Record<CollabStatus, string> = {
   connecting: "Verbinde …",
@@ -169,6 +171,8 @@ export default function BoardPage() {
   useTypeToEdit(excalidraw, wrapperRef, editable);
   useConnectors(excalidraw, editable);
   useLeanFrames(excalidraw, editable);
+  usePostitStamps(excalidraw, editable);
+  useEffect(() => setStampAuthor(me.displayName || me.email || me.principal), [me.displayName, me.email, me.principal]);
 
   // Neue, leere Tabelle: gleich in die erste Zelle schreiben
   const addTable = useCallback(async () => {

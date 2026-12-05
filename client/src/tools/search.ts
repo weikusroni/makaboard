@@ -52,6 +52,7 @@ export function searchScene(elements: readonly ExcalidrawElement[], query: strin
 
   for (const el of elements) {
     if (el.isDeleted) continue;
+    if (typeof (el.customData as { stampOf?: unknown } | undefined)?.stampOf === "string") continue; // Vermerk am Post-it
     const data = el.customData as Data | undefined;
     if (el.type === "text") {
       const container = el.containerId ? byId.get(el.containerId) : undefined;

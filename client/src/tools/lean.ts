@@ -555,6 +555,7 @@ export const newLeanMemory = (): LeanMemory => ({ frames: new Map(), parts: new 
 type Box = [number, number, number, number];
 type Data = { tb?: string; tpl?: string; off?: [number, number]; size?: [number, number]; removed?: string[]; slot?: [number, number, number, number] };
 const dataOf = (el: El) => (el.customData ?? {}) as Data;
+const isStampEl = (el: El) => typeof (el.customData as { stampOf?: unknown } | undefined)?.stampOf === "string";
 const isTableCellEl = (el: El) => (el.customData as { tb?: string } | undefined)?.tb === "table";
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -570,7 +571,8 @@ function scaleContent(frame: El, from: Box, all: readonly El[], patch: (el: El, 
   const mapX = (v: number) => frame.x + (v - bx) * sx;
   const mapY = (v: number) => frame.y + (v - by) * sy;
   const byId = new Map(all.map((el) => [el.id, el]));
-  const inFrame = all.filter((el) => !el.isDeleted && (el.frameId === frame.id || dataOf(el).tpl === frame.id) && el.id !== frame.id);
+  // Vermerke (Datum/Kürzel) folgen ihrem Post-it selbst (stamp.ts) – hier nicht mitbewegen
+  const inFrame = all.filter((el) => !el.isDeleted && !isStampEl(el) && (el.frameId === frame.id || dataOf(el).tpl === frame.id) && el.id !== frame.id);
   const moved = new Map<string, [number, number]>(); // Container-Id → Verschiebung für gebundene Texte
 
   // Einheiten: äußerste Gruppe (Tabelle, Flussdiagramm-Form) oder einzelnes Element
@@ -758,6 +760,7 @@ function adoptIntoFrames(all: readonly El[], frames: Map<string, El>, patch: (el
   for (const el of all) {
     if (el.isDeleted || el.type === "frame" || el.type === "magicframe") continue;
     if (el.type === "text" && el.containerId) continue; // folgt dem Container
+    if (isStampEl(el)) continue; // folgt seinem Post-it
     const key = el.groupIds.length ? `g:${el.groupIds[el.groupIds.length - 1]}` : el.id;
     units.set(key, [...(units.get(key) ?? []), el]);
   }

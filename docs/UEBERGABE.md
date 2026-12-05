@@ -23,7 +23,7 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
    PDF öffnen, YouTube-Link, Power-BI-Bericht, Flussdiagramm mit verbundenen Formen, Textformat (fett/kursiv/unterstrichen),
    Problemlösungsstory, Kata-Storyboard, DMAIC, Makigami, Process Mapping, OSI-Referenzmodell und Data Lakehouse
    (Lean-Werkzeuge) einfügen, bekleben, am Rahmen verschieben und größer ziehen, Spalte/Bahn per + / − einfügen und entfernen; Pfeil ins Leere ziehen (Formauswahl), Linie rechtwinklig/gepunktet stellen,
-   „Alles“ neben dem Zoom, Wertstrom-Gerüst klein/mittel/groß, Laserpointer (K), Suche (Strg+F), drei Post-its ausrichten und verteilen, Baustein in die Bibliothek legen und
+   „Alles“ neben dem Zoom, Wertstrom-Gerüst klein/mittel/groß, Laserpointer (K), Suche (Strg+F), drei Post-its ausrichten und verteilen, Post-it mit Datum/Kürzel anlegen (Schalter im Post-it-Menü) und über ⋯ nach hinten legen, Baustein in die Bibliothek legen und
    nach Neuladen in einem anderen Board wiederfinden.
 
 ## Bitte prüfen

@@ -1643,8 +1643,20 @@ async function socketFor(context) {
       await openBoard(a, boardId);
       await a.locator(".toolbar").getByRole("button", { name: /^Laserpointer/ }).click();
       const laser = await a.evaluate(() => window.__tb.api.getAppState().activeTool.type);
-      check(laser === "laser", "Laserpointer in der Werkzeugleiste (Taste K)", laser);
+      const firstTools = await a.locator(".toolbar:not(.viewer-toolbar) .tool-btn").evaluateAll((bs) => bs.slice(0, 3).map((b) => (b.getAttribute("aria-label") || "").split(" ")[0]));
+      check(laser === "laser" && firstTools.join() === "Auswählen,Laserpointer,Verschieben", "Laserpointer oben zwischen Auswählen und Verschieben (Taste K)", `${laser} ${firstTools.join()}`);
       await a.evaluate(() => window.__tb.api.setActiveTool({ type: "selection" }));
+      // Hauptmenü (links oben) liegt vor der Werkzeugleiste
+      await a.locator(".main-menu-trigger, .dropdown-menu-button").first().click();
+      await a.waitForSelector(".dropdown-menu", { timeout: 5000 });
+      const menuOnTop = await a.evaluate(() => {
+        const t = document.querySelector(".toolbar").getBoundingClientRect();
+        const hit = document.elementFromPoint(t.left + 20, t.top + 30);
+        return !!(hit && hit.closest(".dropdown-menu"));
+      });
+      await a.locator(".main-menu-trigger, .dropdown-menu-button").first().click();
+      await a.waitForSelector(".dropdown-menu", { state: "detached", timeout: 5000 }).catch(() => undefined);
+      check(menuOnTop, "Hauptmenü verdeckt nicht mehr von der Werkzeugleiste");
 
       await addPostit(a, "Gelb", "Suchziel Xylophon");
       await a.keyboard.press("Control+f");
@@ -1718,6 +1730,104 @@ async function socketFor(context) {
       const g2 = await geo(a);
       check(new Set(g2.ys).size === 1 && Math.abs(g2.gaps[0] - g2.gaps[1]) > 1, "Ausrichten: Strg+Z nimmt nur den letzten Schritt zurück", JSON.stringify(g2));
       await a.screenshot({ path: `${SHOTS}/04e-ausrichten.png` });
+
+      // Post-it-Vermerk (Datum/Kürzel): nur beim Anlegen wählbar; aus = nichts über die Person gespeichert
+      await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {} } }));
+      await a.locator(".toolbar").getByRole("button", { name: "Post-it", exact: true }).click();
+      const dateChip = a.getByRole("menuitemcheckbox", { name: "Datum" });
+      const kChip = a.getByRole("menuitemcheckbox", { name: "Kürzel" });
+      const stampDefaults = [await dateChip.getAttribute("aria-checked"), await kChip.getAttribute("aria-checked")];
+      await dateChip.click();
+      await kChip.click();
+      await a.getByLabel("Eigenes Kürzel (leer = aus dem Namen)").fill("tb");
+      const preview = await a.locator(".stamp-sample").innerText();
+      await a.screenshot({ path: `${SHOTS}/04f-postit-vermerk.png` });
+      await a.getByLabel("Post-it Grün").click();
+      await a.waitForSelector("textarea.excalidraw-wysiwyg", { timeout: 5000 });
+      await a.keyboard.type("Mit Vermerk");
+      await a.keyboard.press("Escape");
+      await a.waitForSelector("textarea.excalidraw-wysiwyg", { state: "detached", timeout: 5000 });
+      await sleep(300);
+      const stampInfo = (page, text) =>
+        page.evaluate((t) => {
+          const all = window.__tb.api.getSceneElementsIncludingDeleted();
+          const label = all.find((e) => e.type === "text" && e.originalText === t && !e.isDeleted);
+          const post = label && all.find((e) => e.id === label.containerId);
+          if (!post) return null;
+          const st = all.find((e) => e.customData && e.customData.stampOf === post.id);
+          const i = (id) => all.findIndex((e) => e.id === id);
+          return {
+            post: post.id,
+            data: post.customData,
+            stamp: st ? { id: st.id, text: st.text, locked: st.locked, deleted: st.isDeleted, right: Math.round(post.x + post.width - st.x - st.width), bottom: Math.round(post.y + post.height - st.y - st.height), after: i(st.id) - Math.max(i(post.id), i(label.id)) } : null,
+          };
+        }, text);
+      const s1 = await stampInfo(a, "Mit Vermerk");
+      check(
+        stampDefaults.join() === "false,false" && /^\d\d\.\d\d\.\d\d · TB$/.test(preview) && s1 && s1.data.stamp === preview && s1.stamp && s1.stamp.text === preview && s1.stamp.locked && s1.stamp.right === 10 && s1.stamp.bottom === 10 && s1.stamp.after === 1,
+        "Post-it-Vermerk: standardmäßig aus; eingeschaltet steht Datum · Kürzel gesperrt rechts unten",
+        JSON.stringify({ stampDefaults, preview, s1 }),
+      );
+      // Anna sieht den Vermerk live; verschiebt Markus das Post-it, wandert er mit
+      await openBoard(b, boardId);
+      await b.waitForFunction((id) => window.__tb.api.getSceneElements().some((e) => e.id === id), s1.stamp.id, { timeout: 10000 });
+      await a.evaluate((id) => {
+        const api = window.__tb.api;
+        api.updateScene({ elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === id ? { ...e, x: e.x + 420, version: e.version + 1, versionNonce: e.versionNonce + 1 } : e)), captureUpdate: "IMMEDIATELY" });
+      }, s1.post);
+      let s2 = null;
+      for (let i = 0; i < 40; i += 1) {
+        s2 = await stampInfo(b, "Mit Vermerk");
+        if (s2 && s2.stamp && s2.stamp.right === 10) break;
+        await sleep(200);
+      }
+      check(s2 && s2.stamp && s2.stamp.right === 10 && s2.stamp.bottom === 10, "Post-it-Vermerk: bei anderen sichtbar und folgt dem Verschieben", JSON.stringify(s2));
+      // Kontextleiste bietet keinen Vermerk zum Nachtragen; ausgeschaltet wird nichts gespeichert
+      await a.evaluate((id) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [id]: true } } }), s1.post);
+      await a.waitForSelector(".selection-bar", { timeout: 5000 });
+      const barText = await a.locator(".selection-bar").innerText();
+      await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {} } }));
+      await a.locator(".toolbar").getByRole("button", { name: "Post-it", exact: true }).click();
+      await dateChip.click();
+      await kChip.click();
+      await a.getByLabel("Post-it Grün").click();
+      await a.waitForSelector("textarea.excalidraw-wysiwyg", { timeout: 5000 });
+      await a.keyboard.type("Ohne Vermerk");
+      await a.keyboard.press("Escape");
+      await sleep(400);
+      const s3 = await stampInfo(a, "Ohne Vermerk");
+      check(!/Datum|Kürzel|Vermerk/.test(barText) && s3 && JSON.stringify(s3.data) === '{"tb":"postit"}' && s3.stamp === null, "Post-it-Vermerk: aus = keine Spur der Person; nachträglich nicht einschaltbar", JSON.stringify({ barText, s3 }));
+
+      // Mehr-Menü (⋯): Ebenen, Duplizieren, Löschen – Vermerk bleibt über seinem Post-it, Strg+Z holt alles zurück
+      const more = async (name) => {
+        await a.evaluate((id) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [id]: true } } }), s1.post);
+        await a.locator(".selection-bar").getByRole("button", { name: "Mehr" }).click();
+        await a.getByRole("menuitem", { name }).click();
+        await sleep(400);
+      };
+      await more("Ganz nach hinten");
+      const back = await a.evaluate((id) => window.__tb.api.getSceneElementsIncludingDeleted().findIndex((e) => e.id === id), s1.post);
+      const s4 = await stampInfo(a, "Mit Vermerk");
+      await more("Ganz nach vorne");
+      const front = await a.evaluate((id) => { const all = window.__tb.api.getSceneElementsIncludingDeleted(); return all.length - 1 - all.findIndex((e) => e.id === id); }, `${s1.post}-stamp`);
+      check(back === 0 && s4.stamp.after === 1 && front === 0, "Mehr-Menü: ganz nach hinten/vorne – Vermerk bleibt direkt über dem Post-it", JSON.stringify({ back, after: s4.stamp.after, front }));
+      const countStamps = () => a.evaluate(() => window.__tb.api.getSceneElements().filter((e) => e.customData && e.customData.stampOf).length);
+      const before = await countStamps();
+      await more("Duplizieren");
+      const dup = await countStamps();
+      await more("Löschen");
+      const byPost = (id) =>
+        a.evaluate((pid) => {
+          const all = window.__tb.api.getSceneElementsIncludingDeleted();
+          const post = all.find((e) => e.id === pid);
+          const st = all.find((e) => e.id === `${pid}-stamp`);
+          return { post: post.isDeleted, stamp: st ? st.isDeleted : "fehlt" };
+        }, id);
+      const s5 = await byPost(s1.post);
+      await a.keyboard.press("Control+z");
+      await sleep(500);
+      const s6 = await byPost(s1.post);
+      check(dup === before + 1 && s5.post === true && s5.stamp === true && s6.post === false && s6.stamp === false, "Mehr-Menü: Duplizieren (Kopie mit eigenem Vermerk), Löschen, Strg+Z", JSON.stringify({ before, dup, s5, s6 }));
 
       // Bibliothek: pro Person auf dem Server, nur eigene, Daten werden geprüft
       const item = (id) => ({ id, status: "unpublished", created: Date.now(), elements: [{ id: `${id}-r`, type: "rectangle", x: 0, y: 0, width: 120, height: 80, strokeColor: "#1e1e1e", backgroundColor: "#fff27a", fillStyle: "solid" }] });

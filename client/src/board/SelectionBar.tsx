@@ -1,7 +1,7 @@
 import { CaptureUpdateAction, getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import {
   IconArrangeBottom,
@@ -12,7 +12,26 @@ import {
   IconArrangeVCenter,
   IconDistributeH,
   IconDistributeV,
-  IconChild, IconDownload, IconExternal, IconHighlighter, IconMarker, IconOpen, IconPencilTip, IconPlus, IconSibling, IconTidy, IconTrash } from "../components/icons";
+  IconChild,
+  IconDownload,
+  IconDuplicate,
+  IconExternal,
+  IconHighlighter,
+  IconLayerBottom,
+  IconLayerDown,
+  IconLayerTop,
+  IconLayerUp,
+  IconLink,
+  IconMarker,
+  IconMore,
+  IconOpen,
+  IconPencilTip,
+  IconPlus,
+  IconSibling,
+  IconTidy,
+  IconTrash,
+} from "../components/icons";
+import { runBoardAction, type BoardAction } from "../tools/actions";
 import { arrangeSelection, selectionUnits, type ArrangeKind } from "../tools/arrange";
 import { isArrow, recolor } from "../tools/connect";
 import { flowData, flowFill, recolorFlow, selectedFlowLabel } from "../tools/flow";
@@ -165,6 +184,33 @@ function BarButton({ onClick, title, children }: { onClick: () => void; title: s
   );
 }
 
+/**
+ * Aufklappmenü der Kontextleiste im Fenster halten: reicht der Platz über der Leiste nicht, klappt es nach
+ * unten auf (und umgekehrt).
+ */
+function useFlip(menu: RefObject<HTMLDivElement | null>, open: boolean, below: boolean): boolean {
+  const [side, setSide] = useState(below);
+  const decided = useRef(false);
+  useLayoutEffect(() => {
+    if (!open) {
+      decided.current = false;
+      setSide(below);
+      return;
+    }
+    if (decided.current) return;
+    const m = menu.current;
+    const trigger = m?.parentElement?.getBoundingClientRect();
+    if (!m || !trigger) return;
+    decided.current = true;
+    const need = m.offsetHeight + 18;
+    const above = trigger.top;
+    const under = window.innerHeight - trigger.bottom;
+    const fits = below ? under >= need : above >= need;
+    if (!fits && (below ? above > under : under > above)) setSide(!below);
+  }, [open, below, menu]);
+  return side;
+}
+
 const ARRANGE: { kind: ArrangeKind; label: string; Icon: (p: { size?: number }) => ReactNode }[] = [
   { kind: "left", label: "Links ausrichten", Icon: IconArrangeLeft },
   { kind: "hcenter", label: "Mittig ausrichten (waagrecht)", Icon: IconArrangeHCenter },
@@ -180,6 +226,8 @@ const ARRANGE: { kind: ArrangeKind; label: string; Icon: (p: { size?: number }) 
 function ArrangeMenu({ api, units, below }: { api: ExcalidrawImperativeAPI; units: number; below: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const down = useFlip(menu, open, below);
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
@@ -205,7 +253,7 @@ function ArrangeMenu({ api, units, below }: { api: ExcalidrawImperativeAPI; unit
         <IconArrangeLeft size={17} /> Ausrichten
       </button>
       {open && (
-        <div className={`arrange-menu ${below ? "below" : "above"}`} role="menu" aria-label="Ausrichten und verteilen">
+        <div ref={menu} className={`arrange-menu ${down ? "below" : "above"}`} role="menu" aria-label="Ausrichten und verteilen">
           {ARRANGE.map(({ kind, label, Icon }) => {
             const disabled = (kind === "distH" || kind === "distV") && units < 3;
             return (
@@ -227,6 +275,75 @@ function ArrangeMenu({ api, units, below }: { api: ExcalidrawImperativeAPI; unit
               </button>
             );
           })}
+        </div>
+      )}
+    </span>
+  );
+}
+
+/**
+ * „Mehr“ (⋯): Ebenen, Duplizieren, Link und Löschen – Excalidraws eigene Aktionen, wie im Eigenschaften-Feld
+ * von Excalidraw, nur kompakt hinter einem Knopf (wie in Miro).
+ */
+function MoreMenu({ below, single }: { below: boolean; single: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const down = useFlip(menu, open, below);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const item = (action: BoardAction, label: string, Icon: (p: { size?: number }) => ReactNode, hint?: string, danger = false) => (
+    <button
+      key={action}
+      type="button"
+      role="menuitem"
+      className={`more-item${danger ? " danger" : ""}`}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        setOpen(false);
+        focusBoard(); // Kürzel und Strg+Z wirken danach direkt
+        runBoardAction(action);
+      }}
+    >
+      <Icon size={18} />
+      <span className="more-label">{label}</span>
+      {hint && <span className="more-hint">{hint}</span>}
+    </button>
+  );
+  return (
+    <span className="bar-more" ref={ref}>
+      <button
+        type="button"
+        className={`bar-btn bar-icon${open ? " on" : ""}`}
+        title="Mehr: Ebenen, Duplizieren, Link, Löschen"
+        aria-label="Mehr"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <IconMore size={18} />
+      </button>
+      {open && (
+        <div ref={menu} className={`more-menu ${down ? "below" : "above"}`} role="menu" aria-label="Mehr">
+          <div className="more-title">Ebene</div>
+          {item("toFront", "Ganz nach vorne", IconLayerTop)}
+          {item("forward", "Eine Ebene nach vorne", IconLayerUp)}
+          {item("backward", "Eine Ebene nach hinten", IconLayerDown)}
+          {item("toBack", "Ganz nach hinten", IconLayerBottom)}
+          <span className="more-sep" />
+          {item("duplicate", "Duplizieren", IconDuplicate, "Strg+D")}
+          {single && item("link", "Link anhängen …", IconLink, "Strg+K")}
+          {item("delete", "Löschen", IconTrash, "Entf", true)}
         </div>
       )}
     </span>
@@ -456,6 +573,8 @@ export function SelectionBar({
   }
   if (bar.mode === "multi") content = <></>;
   const arrange = bar.units >= 2 && bar.mode !== "table";
+  // Ebenen/Duplizieren/Löschen: nicht für Tabellenzellen, Rahmen (Vorlagen) und Mindmap-Äste – die haben eigene Regeln
+  const more = bar.mode !== "table" && bar.mode !== "frame" && bar.mode !== "mindmap";
   if (!content && !arrange) return null;
 
   return (
@@ -493,6 +612,12 @@ export function SelectionBar({
               />
             )}
           </span>
+        </>
+      )}
+      {more && (
+        <>
+          <span className="bar-sep" />
+          <MoreMenu below={bar.below} single={bar.ids.length === 1} />
         </>
       )}
     </div>

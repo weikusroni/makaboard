@@ -4,6 +4,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { boardFontsReady } from "./fonts";
 import { commitElements, randomId, viewportCenter } from "./scene";
+import { buildStamp, currentStamp } from "./stamp";
 
 /** Farben angelehnt an echte Haftnotizen; Gelb ist der Klassiker. */
 export const POSTIT_COLORS = [
@@ -55,6 +56,8 @@ export function insertPostit(api: ExcalidrawImperativeAPI, color: string, center
   }
   rememberColor(color);
   const id = randomId();
+  // Datum/Kürzel nur, wenn die Person es beim Anlegen so eingestellt hat – sonst wird nichts über sie gespeichert
+  const stamp = currentStamp();
   const elements = convertToExcalidrawElements(
     [
       {
@@ -70,7 +73,7 @@ export function insertPostit(api: ExcalidrawImperativeAPI, color: string, center
         strokeWidth: 1,
         roughness: 0,
         roundness: null,
-        customData: { tb: "postit" },
+        customData: stamp ? { tb: "postit", stamp } : { tb: "postit" },
         label: {
           text,
           fontSize: 22,
@@ -83,7 +86,8 @@ export function insertPostit(api: ExcalidrawImperativeAPI, color: string, center
     ],
     { regenerateIds: false },
   );
-  commitElements(api, elements, [id]);
+  const postit = elements.find((el) => el.id === id)!;
+  commitElements(api, stamp ? [...elements, buildStamp(postit, stamp)] : elements, [id]);
   if (!text) startPostitEditing(api);
   return id;
 }

@@ -19,6 +19,8 @@ Deutsch: [README.de.md](README.de.md)
 - **Tables like in Miro**: double-click or just start typing in a cell, Tab to the next one (a new row appears at the end), arrow keys between cells, insert rows/columns anywhere with the + handles next to a selected table, paste a range from Excel to get a table
 - **Miro-style connectors**: one toolbar on the left, connection dots on sticky notes and shapes – drag to connect; snap points (side midpoints and corners) appear on the target and on any arrow you draw. Arrows stay docked at their point and keep a bend you give them when you move things; drop in empty space and pick what to create there (same shape, sticky note, process, decision, person, …). Arrows enter shapes at a right angle (curves too), and a new connection copies the look of the element's existing one (a line stays a line, an arrow stays an arrow). Line options: straight, curved or elbow, solid/dashed/dotted, three widths, arrowheads at both ends, reverse
 - **Laser pointer** (K), also for read-only users; **search** (Ctrl+F) with a hit list over texts, sticky notes, tables, frame names, files and links
+- **Date and initials on sticky notes** – only if switched on when the note is created; nothing about the author is stored otherwise, and it cannot be added later
+- **More menu (⋯)** in the context toolbar: bring to front/back, forward/backward, duplicate, attach link, delete
 - **Align and distribute** several selected objects from the context toolbar (groups stay whole, frames take their content, docked arrows follow)
 - **Personal library**: save a selection as a reusable item and drag it into any board – stored per person on the server (images are not included; links to excalidraw.com are hidden so content stays in-house)
 - **Fit to content**: "Alles" button next to the zoom shows the whole board
@@ -64,7 +66,7 @@ npm run dev:client   # http://localhost:5173
 npm run build
 ```
 
-End-to-end tests: 155 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md. GitHub Actions (`.github/workflows/ci.yml`) runs type checks, unit tests (`npm test`, Vitest), `npm audit`, build and the end-to-end test on every push. Test plan: `docs/TESTS.md` (German).
+End-to-end tests: 161 checks in real Chrome with several users and a mock OIDC provider – see `tests/e2e.cjs` and README.de.md. GitHub Actions (`.github/workflows/ci.yml`) runs type checks, unit tests (`npm test`, Vitest), `npm audit`, build and the end-to-end test on every push. Test plan: `docs/TESTS.md` (German).
 
 Abuse protection: login attempts per IP, API requests per user and upload volume per user and hour are limited (`LOGIN_RATE_LIMIT_PER_MIN`, `API_RATE_LIMIT_PER_MIN`, `UPLOAD_MB_PER_HOUR`).
 The repository ships an agent skill in `.claude/skills/` (Emil Kowalski's `apple-design`, MIT) that Claude Code and GitHub Copilot pick up automatically.

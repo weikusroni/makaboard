@@ -264,6 +264,37 @@ export const IconDistributeV = (p: P) => (
     <path d="M4 3h16M4 21h16M8 8h8v3H8zM8 13h8v3H8z" />
   </Icon>
 );
+/* Ebenen und Aktionen (Mehr-Menü der Kontextleiste) */
+export const IconMore = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />
+  </Icon>
+);
+export const IconLayerTop = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 4h14M12 20V8M7.5 12.5L12 8l4.5 4.5" />
+  </Icon>
+);
+export const IconLayerUp = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 19V6M7.5 10.5L12 6l4.5 4.5" />
+  </Icon>
+);
+export const IconLayerDown = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 5v13M7.5 13.5L12 18l4.5-4.5" />
+  </Icon>
+);
+export const IconLayerBottom = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 20h14M12 4v12M7.5 11.5L12 16l4.5-4.5" />
+  </Icon>
+);
+export const IconDuplicate = (p: P) => (
+  <Icon {...p}>
+    <path d="M9 9h10v10H9zM5 15V5h10" />
+  </Icon>
+);
 export const IconSearch = (p: P) => (
   <Icon {...p}>
     <path d="M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20" />

@@ -36,6 +36,14 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 **Noch nicht enthalten** (Miro hat das): Abstimmungen, Timer, Präsentationsmodus, Kommentare, Versionsverlauf pro Board,
 Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Collabora oder OnlyOffice).
 
+### Neu in 0.5.2
+
+- **Post-its mit Datum und Kürzel** – nur wenn man es beim Anlegen einschaltet (Post-it-Knopf → „Auf neuen Post-its vermerken“).
+  Der Vermerk („05.12.26 · MW“) steht klein rechts unten, wandert mit und erscheint auch in Bild und PDF. Er lässt sich weder
+  bearbeiten noch nachträglich einschalten: ist er aus, speichert MakaBoard nichts darüber, wer das Post-it angelegt hat
+- **Mehr-Menü (⋯)** in der Kontextleiste: ganz nach vorne/hinten, eine Ebene vor/zurück, duplizieren, Link anhängen, löschen
+- Laserpointer sitzt jetzt oben zwischen Auswählen und Verschieben; das Hauptmenü liegt vor der Werkzeugleiste
+
 ### Neu in 0.5.1
 
 - **Ausrichten und Verteilen**: mehrere Objekte auswählen → „Ausrichten“ in der Kontextleiste: links/mittig/rechts, oben/mittig/unten,
@@ -263,7 +271,7 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata, DMAIC, Process Mapping mit Spalten/Bahnen, OSI, Lakehouse, Größe ändern), Formauswahl am Pfeilende, Linien-Optionen, übernommener Linienstil, „Alles anzeigen“, Wertstrom-Größen, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-(155 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 66 Tests) für Rechte, Board-Suche, Ausrichten/Verteilen, Bibliotheks-Daten,
+(161 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 74 Tests) für Rechte, Board-Suche, Ausrichten/Verteilen, Post-it-Vermerk, Bibliotheks-Daten,
 Upload-Kontingent, Verbinder-Geometrie, Tabellen-Layout, Lean-Vorlagen und das Einfügen/Entfernen von Spalten und Bahnen. Bei jedem Push prüft GitHub Actions
 (`.github/workflows/ci.yml`) Typen, Einzeltests, Abhängigkeiten (`npm audit`), Build und den Endetest. Welche Prüfung wohin gehört: `docs/TESTS.md`. Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 
