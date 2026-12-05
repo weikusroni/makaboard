@@ -28,6 +28,7 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 | Mindmaps | „Mindmap“: Start aus einer Auswahl mit Vorschau (Leer, Ideen sammeln, Projekt planen, Ursachen 6 M, Besprechung, SWOT) → Punkte im Editor vorausfüllen (**Enter** neue Zeile, **Tab** einrücken, **Strg + Enter** einfügen) oder eine vorhandene Gliederung einfügen. Die Mindmap wird beidseitig mit geschwungenen Ästen angeordnet. Knoten auswählen: **+-Punkte** (außen Unterpunkt, oben/unten Nachbar), **Alt + →** Unterpunkt, **Alt + ↓** Nachbarpunkt, „Ordnen“ ordnet neu an |
 | Übersicht | **Meine Boards** (persönlicher Bereich), **Mit mir geteilt**, Team-Räume; Boards mit echtem Vorschaubild |
 | Rechte | Jedes Board einzeln teilen: Personen mit **Lesen** oder **Bearbeiten** einladen. Zusätzlich Team-Räume mit Rollen **Besitzer / Bearbeiten / Lesen** und optional „alle Angemeldeten dürfen lesen/bearbeiten“. Es gilt das höhere Recht; Änderungen wirken sofort, auch bei offenen Boards |
+| Drucken / PDF | **Strg+P** oder Menü links oben: ganzes Board, Auswahl, sichtbarer Ausschnitt, Rahmen oder aufgezogener Bereich auf A4–A0, B2 oder B1 – auf eine Seite eingepasst oder als Poster über mehrere Seiten mit Klebekante. Ausgabe über den Druckdialog: „Als PDF speichern“ ergibt eine **Vektor-PDF** (Text bleibt Text, scharf in jeder Vergrößerung, durchsuchbar), oder direkt auf Drucker/Plotter. Der Dialog zeigt, wie groß die Schrift auf dem Papier wird |
 | Export | PNG, SVG, Excalidraw-Datei (Menü links oben). Grenzen: Rahmenfarben und Schatten liegen auf dem Papier und fehlen im Bild; im SVG-Export erscheinen fette/kursive/unterstrichene Texte in einer Ersatzschrift |
 | Admins | Keycloak-Rolle `OIDC_ADMIN_ROLE` oder `ADMIN_USERS` → sehen und verwalten alle Räume. Persönliche Bereiche anderer erscheinen als „Boards von …“ (nie als „Meine Boards“) |
 
@@ -35,6 +36,13 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 
 **Noch nicht enthalten** (Miro hat das): Abstimmungen, Timer, Präsentationsmodus, Kommentare, Versionsverlauf pro Board,
 Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Collabora oder OnlyOffice).
+
+### Neu in 0.5.3
+
+- **Drucken / PDF in Vektorqualität** (Strg+P oder Menü): Bereich wählen oder aufziehen, Papier A4–A0, B2, B1, eine Seite oder
+  **Poster** über mehrere Seiten (10 mm Klebekante, gestrichelt markiert, Seiten mit Zeile/Spalte beschriftet). Rahmenfarben und
+  Post-it-Vermerke kommen mit. Auch für Leser. Der Rahmen-Knopf „PDF / Drucken“ öffnet den Dialog; das bisherige Bild-PDF bleibt als
+  Sofort-Download
 
 ### Neu in 0.5.2
 
@@ -271,7 +279,7 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata, DMAIC, Process Mapping mit Spalten/Bahnen, OSI, Lakehouse, Größe ändern), Formauswahl am Pfeilende, Linien-Optionen, übernommener Linienstil, „Alles anzeigen“, Wertstrom-Größen, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-(161 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 74 Tests) für Rechte, Board-Suche, Ausrichten/Verteilen, Post-it-Vermerk, Bibliotheks-Daten,
+(163 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 78 Tests) für Rechte, Board-Suche, Seitenplan beim Drucken, Ausrichten/Verteilen, Post-it-Vermerk, Bibliotheks-Daten,
 Upload-Kontingent, Verbinder-Geometrie, Tabellen-Layout, Lean-Vorlagen und das Einfügen/Entfernen von Spalten und Bahnen. Bei jedem Push prüft GitHub Actions
 (`.github/workflows/ci.yml`) Typen, Einzeltests, Abhängigkeiten (`npm audit`), Build und den Endetest. Welche Prüfung wohin gehört: `docs/TESTS.md`. Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
 

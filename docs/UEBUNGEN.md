@@ -54,6 +54,10 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 > Prompt: „Ergänze in client/src/board/SearchPanel.tsx einen Schalter ‚nur Post-its‘, der die Treffer von searchScene (client/src/tools/search.ts) auf kind ‚Post-it‘ filtert. Ergänze eine Prüfung in tests/unit/search.test.ts.“
 > Lernziel: reine Logik (search.ts) von der Oberfläche trennen und einzeln testen.
 
+**6c. Papierformat A5 zum Drucken**
+> Prompt: „Ergänze in client/src/tools/print.ts das Papierformat A5 (148 × 210 mm) in PAPERS und prüfe in tests/unit/print.test.ts, dass eine Seite A5 hoch den richtigen Inhaltsbereich hat.“
+> Lernziel: reine Rechenlogik (Seitenplan) ändern und mit einem Einzeltest absichern.
+
 ## Stufe 3 – mit Server (gemeinsam mit dem Entwickler)
 
 **7. Board duplizieren** – Button auf der Board-Karte in der Übersicht, neuer API-Endpunkt in `server/src/api.ts`.

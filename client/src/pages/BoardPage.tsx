@@ -40,6 +40,7 @@ import { TableHandles } from "../board/TableHandles";
 import { ZoomFit } from "../board/ZoomFit";
 import { useLibrary } from "../board/useLibrary";
 import { SearchPanel } from "../board/SearchPanel";
+import { PrintDialog } from "../board/PrintDialog";
 import { usePostitStamps } from "../board/usePostitStamps";
 import { setStampAuthor } from "../tools/stamp";
 
@@ -70,6 +71,7 @@ type Dialog =
   | { kind: "share" }
   | { kind: "members" }
   | { kind: "viewer"; file: FileCardData }
+  | { kind: "print"; frameId?: string }
   | null;
 
 /** Rechts oben: Teilen. Die Avatare der anderen zeigt Excalidraw selbst daneben (Klick = Ansicht folgen). */
@@ -94,6 +96,17 @@ export default function BoardPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const openSearch = useCallback(() => setSearchOpen(true), []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
+  // Strg+P druckt das Board (Vektor-PDF über den Druckdialog) statt der App-Oberfläche
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "p") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDialog({ kind: "print" });
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [empty, setEmpty] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -304,6 +317,9 @@ export default function BoardPage() {
             <MainMenu.Item onSelect={openSearch} shortcut="Strg+F">
               Auf dem Board suchen
             </MainMenu.Item>
+            <MainMenu.Item onSelect={() => setDialog({ kind: "print" })} shortcut="Strg+P">
+              Drucken / als PDF …
+            </MainMenu.Item>
             <MainMenu.Separator />
             <MainMenu.DefaultItems.SaveAsImage />
             <MainMenu.DefaultItems.Export />
@@ -341,7 +357,7 @@ export default function BoardPage() {
           </span>
         </div>
 
-        <SelectionBar api={editable ? excalidraw : null} onOpenCard={openCard} meId={me.id} onReact={collab.react} boardName={name} />
+        <SelectionBar api={editable ? excalidraw : null} onOpenCard={openCard} meId={me.id} onReact={collab.react} onPrintFrame={(frameId) => setDialog({ kind: "print", frameId })} />
 
         {editable && empty && (
           <div className="empty-board">
@@ -451,6 +467,7 @@ export default function BoardPage() {
       {dialog?.kind === "link" && excalidraw && (
         <LinkDialog onClose={() => setDialog(null)} onInsert={(url, title) => insertLink(excalidraw, url, title)} />
       )}
+      {dialog?.kind === "print" && excalidraw && <PrintDialog api={excalidraw} boardName={name} frameId={dialog.frameId} onClose={() => setDialog(null)} />}
       {dialog?.kind === "viewer" && <AttachmentViewer file={dialog.file} boardId={boardId} onClose={() => setDialog(null)} />}
       {dialog?.kind === "share" && (
         <ShareDialog

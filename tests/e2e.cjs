@@ -1116,9 +1116,12 @@ async function socketFor(context) {
       // PDF-Export des Rahmens über die Kontextleiste
       await e.evaluate((fid) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [fid]: true }, selectedGroupIds: {}, editingGroupId: null } }), plsId);
       await sleep(300);
+      await e.locator(".selection-bar").getByRole("button", { name: /PDF/ }).click();
+      await e.waitForSelector(".print-dialog", { timeout: 5000 });
+      const presetFrame = await e.locator(".print-dialog .seg-btn.on").first().innerText();
       const pdfDl = await Promise.all([
         e.waitForEvent("download", { timeout: 30000 }),
-        e.locator(".selection-bar").getByRole("button", { name: /PDF/ }).click(),
+        e.getByRole("button", { name: "Bild-PDF herunterladen" }).click(),
       ]).then(([d]) => d).catch(() => null);
       let pdfInfo = null;
       if (pdfDl) {
@@ -1126,7 +1129,38 @@ async function socketFor(context) {
         const buf = require("node:fs").readFileSync(pdfPath);
         pdfInfo = { name: pdfDl.suggestedFilename(), head: buf.subarray(0, 5).toString(), kb: Math.round(buf.length / 1024) };
       }
-      check(!!pdfInfo && pdfInfo.head === "%PDF-" && /^Problemlosungsstory-\d{4}-\d{2}-\d{2}\.pdf$/.test(pdfInfo.name) && pdfInfo.kb > 100, "Lean-Rahmen als PDF herunterladen", JSON.stringify(pdfInfo));
+      check(presetFrame === "Rahmen" && !!pdfInfo && pdfInfo.head === "%PDF-" && /^Problemlosungsstory-\d{4}-\d{2}-\d{2}\.pdf$/.test(pdfInfo.name) && pdfInfo.kb > 100, "Lean-Rahmen: „PDF / Drucken“ öffnet den Druckdialog; Bild-PDF als Sofort-Download", JSON.stringify({ presetFrame, pdfInfo }));
+      // Vektor-PDF über den Druckdialog: Seiten mit echter Schrift, Rahmen samt Inhalt, A3 quer
+      await e.evaluate(() => {
+        window.__mbPrintKeep = true;
+        window.print = () => {
+          window.__printed = (window.__printed || 0) + 1;
+        };
+      });
+      await e.getByRole("button", { name: "Drucken / als PDF speichern" }).click();
+      await e.waitForFunction(() => window.__printed >= 1, null, { timeout: 30000 });
+      const sheet = await e.evaluate(() => ({
+        pages: document.querySelectorAll(".mb-print-root .mb-page").length,
+        css: (document.getElementById("mb-print-page") || {}).textContent || "",
+        hasCause: [...document.querySelectorAll(".mb-print-root svg text")].some((t) => /Problemursache/.test(t.textContent)),
+        images: document.querySelectorAll(".mb-print-root svg image").length,
+        dialogClosed: !document.querySelector(".print-dialog"),
+      }));
+      const vecPdf = (await e.pdf({ preferCSSPageSize: true })).toString("latin1");
+      await e.evaluate(() => window.__mbPrintCleanup && window.__mbPrintCleanup());
+      const media = (vecPdf.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/) || []).slice(1).map(Number);
+      const vec = {
+        ...sheet,
+        pdfPages: (vecPdf.match(/\/Type\s*\/Page[^s]/g) || []).length,
+        fonts: /\/FontFile2?/.test(vecPdf),
+        media,
+      };
+      check(
+        vec.pages === 1 && /size: (420mm 297mm|297mm 420mm)/.test(vec.css) && vec.hasCause && vec.images === 0 && vec.dialogClosed && vec.pdfPages === 1 && vec.fonts &&
+          Math.abs(media[0] - (Number((vec.css.match(/size: (\d+)mm/) || [])[1]) * 72) / 25.4) < 2,
+        "Drucken / PDF: Rahmen als Vektor-PDF (echte Schrift, kein Bild), A3 in passender Ausrichtung",
+        JSON.stringify(vec),
+      );
       await blank();
       // Rahmen am Namen verschieben: alles (auch Gesperrtes) wandert mit
       const grip = await sceneToClient(e, pls.fx + 40, pls.fy - 16 / (await e.evaluate(() => window.__tb.api.getAppState().zoom.value)));
@@ -1828,6 +1862,48 @@ async function socketFor(context) {
       await sleep(500);
       const s6 = await byPost(s1.post);
       check(dup === before + 1 && s5.post === true && s5.stamp === true && s6.post === false && s6.stamp === false, "Mehr-Menü: Duplizieren (Kopie mit eigenem Vermerk), Löschen, Strg+Z", JSON.stringify({ before, dup, s5, s6 }));
+
+      // Drucken als Poster (Strg+P): ganzes Board auf A4, drei Seiten nebeneinander; Bereich aufziehen
+      await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {} } }));
+      await a.keyboard.press("Control+p");
+      await a.waitForSelector(".print-dialog", { timeout: 5000 });
+      await a.getByRole("button", { name: "Ganzes Board", exact: true }).click();
+      await a.getByLabel("Papierformat").selectOption("A4");
+      await a.getByRole("button", { name: "Poster", exact: true }).click();
+      await a.getByRole("button", { name: "Mehr Seiten nebeneinander" }).click();
+      const posterFacts = await a.locator(".print-facts strong").innerText();
+      const planned = Number((posterFacts.match(/= (\d+) Seiten/) || [])[1] || 0);
+      await a.getByRole("button", { name: "Bereich aufziehen …" }).click();
+      await a.waitForSelector(".region-picker", { timeout: 5000 });
+      await a.mouse.move(500, 300);
+      await a.mouse.down();
+      await a.mouse.move(800, 420, { steps: 6 });
+      await a.mouse.move(900, 600, { steps: 6 });
+      await a.mouse.up();
+      await a.waitForSelector(".print-dialog", { timeout: 5000 });
+      const areaLabel = await a.locator(".print-preview figcaption").innerText();
+      await a.getByRole("button", { name: "Ganzes Board", exact: true }).click();
+      await a.evaluate(() => {
+        window.__mbPrintKeep = true;
+        window.print = () => {
+          window.__printed = (window.__printed || 0) + 1;
+        };
+      });
+      const printedBefore = await a.evaluate(() => window.__printed || 0);
+      await a.getByRole("button", { name: "Drucken / als PDF speichern" }).click();
+      await a.waitForFunction((n) => (window.__printed || 0) > n, printedBefore, { timeout: 60000 });
+      const poster = await a.evaluate(() => ({
+        pages: document.querySelectorAll(".mb-print-root .mb-page").length,
+        glue: document.querySelectorAll(".mb-print-root .mb-glue").length,
+        css: (document.getElementById("mb-print-page") || {}).textContent || "",
+        heads: [...document.querySelectorAll(".mb-print-root .mb-page-head")].slice(0, 2).map((h) => h.textContent),
+      }));
+      await a.evaluate(() => window.__mbPrintCleanup && window.__mbPrintCleanup());
+      check(
+        /^3 × \d+ = \d+ Seiten A4/.test(posterFacts) && planned >= 3 && poster.pages === planned && poster.glue > 0 && /size: (297mm 210mm|210mm 297mm)/.test(poster.css) && areaLabel === "Aufgezogener Bereich" && /Seite 1\/\d+ · Zeile 1, Spalte 1/.test(poster.heads[0]),
+        "Drucken / PDF: Poster über mehrere A4-Seiten mit Klebekante, Bereich aufziehen",
+        JSON.stringify({ posterFacts, planned, areaLabel, poster }),
+      );
 
       // Bibliothek: pro Person auf dem Server, nur eigene, Daten werden geprüft
       const item = (id) => ({ id, status: "unpublished", created: Date.now(), elements: [{ id: `${id}-r`, type: "rectangle", x: 0, y: 0, width: 120, height: 80, strokeColor: "#1e1e1e", backgroundColor: "#fff27a", fillStyle: "solid" }] });

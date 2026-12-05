@@ -38,7 +38,6 @@ import { flowData, flowFill, recolorFlow, selectedFlowLabel } from "../tools/flo
 import { addMindmapNode, relayoutSelectedMindmap } from "../tools/mindmap";
 import { PEN_ORDER, penOf, PENS, restyleStrokes, SIZE_LABELS } from "../tools/pen";
 import { isPostit, POSTIT_COLORS, recolorPostits } from "../tools/postit";
-import { exportFramePdf } from "../tools/pdf";
 import { isTableCell, tableCommand, tableIdOf, tableSelection } from "../tools/table";
 import { isHighlight } from "../tools/textstyle";
 import { cardData, type CardData } from "./insert";
@@ -356,10 +355,11 @@ export function SelectionBar({
   onOpenCard,
   meId,
   onReact,
-  boardName,
+  onPrintFrame,
 }: {
   api: ExcalidrawImperativeAPI | null;
-  boardName?: string;
+  /** Drucken / PDF für einen Rahmen öffnen */
+  onPrintFrame?: (frameId: string) => void;
   onOpenCard: (data: CardData, download?: boolean) => void;
   meId: string;
   onReact: (elementId: string, emoji: string) => void;
@@ -428,8 +428,8 @@ export function SelectionBar({
         {bar.ids.length === 1 && (
           <>
             <span className="bar-sep" />
-            <BarButton onClick={() => void exportFramePdf(api, bar.ids[0]!, boardName)} title="Rahmen als PDF herunterladen (A3)">
-              <IconDownload size={16} /> PDF
+            <BarButton onClick={() => onPrintFrame?.(bar.ids[0]!)} title="Rahmen drucken oder als PDF speichern (gestochen scharf)">
+              <IconDownload size={16} /> PDF / Drucken
             </BarButton>
           </>
         )}

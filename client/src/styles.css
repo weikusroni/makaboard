@@ -3231,3 +3231,233 @@ table.members select {
   margin: 4px 6px;
   background: var(--line-soft);
 }
+
+/* ---------- Drucken / PDF (Vektor über den Druckdialog des Browsers) ---------- */
+.mb-print-root {
+  display: none;
+}
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  body > *:not(.mb-print-root) {
+    display: none !important;
+  }
+  .mb-print-root {
+    display: block;
+  }
+  .mb-page {
+    position: relative;
+    overflow: hidden;
+    background: #fff;
+    break-after: page;
+    page-break-after: always;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .mb-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
+.mb-page-head {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  gap: 8mm;
+  font: 7.5pt/1.2 "Nunito", "Segoe UI", system-ui, sans-serif;
+  color: #6d6c67;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mb-page-content {
+  position: absolute;
+  overflow: hidden;
+}
+.mb-page-content > svg {
+  display: block;
+}
+.mb-glue {
+  position: absolute;
+  border: 0 dashed #b9b6ab;
+}
+.mb-glue.v {
+  top: 0;
+  bottom: 0;
+  border-left-width: 0.3mm;
+}
+.mb-glue.h {
+  left: 0;
+  right: 0;
+  border-top-width: 0.3mm;
+}
+
+/* ---------- Druck-Dialog ---------- */
+.print-dialog {
+  display: grid;
+  gap: 16px;
+}
+.print-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seg-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font: 14px var(--font-ui);
+  color: var(--ink);
+  cursor: pointer;
+}
+.seg-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.seg-btn.on {
+  border-color: var(--blue);
+  background: var(--blue-tint);
+  color: var(--blue-dark);
+  font-weight: 600;
+}
+.seg-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.seg-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.print-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 640px) {
+  .print-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.print-preview {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.print-preview-box {
+  position: relative;
+  width: 100%;
+  max-height: 300px;
+  min-height: 120px;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(35, 36, 39, 0.06);
+}
+.print-preview-art,
+.print-preview-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.print-preview-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.print-preview-grid line {
+  stroke: var(--blue);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+.print-empty {
+  padding: 16px;
+}
+.print-settings {
+  display: grid;
+  gap: 14px;
+}
+.print-field select {
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font: 14px var(--font-ui);
+  color: var(--ink);
+}
+.print-stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.print-stepper .btn {
+  min-width: 40px;
+}
+.print-facts {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--surface-hover);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.print-facts strong {
+  color: var(--ink);
+}
+.print-facts .warn {
+  color: var(--red);
+}
+.print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.region-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  cursor: crosshair;
+  background: rgba(35, 36, 39, 0.06);
+  touch-action: none;
+}
+.region-hint {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font: 13px var(--font-ui);
+  pointer-events: none;
+}
+.region-rect {
+  position: absolute;
+  border: 2px solid var(--blue);
+  background: rgba(47, 73, 209, 0.08);
+  pointer-events: none;
+}
