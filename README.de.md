@@ -9,6 +9,20 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 
 [![MakaBoard-Produktvideo](docs/media/makaboard-demo.jpg)](docs/media/makaboard-demo.mp4)
 
+![Board](docs/screenshots/board.png)
+
+| Lean-Vorlagen (Problemlösungsstory mit 5×Warum) | Drucken / PDF bis A0 |
+|---|---|
+| ![Lean-Vorlage](docs/screenshots/lean.png) | ![Druckdialog](docs/screenshots/print.png) |
+
+| Tabellen | Reaktionen | Wer schreibt gerade |
+|---|---|---|
+| ![Tabelle](docs/screenshots/table.png) | ![Reaktionen](docs/screenshots/reactions.png) | ![Wer schreibt](docs/screenshots/presence.png) |
+
+| Post-its | Dateien mit Vorschau |
+|---|---|
+| ![Post-its](docs/screenshots/sticky-notes.png) | ![Dateien](docs/screenshots/files.png) |
+
 ## Funktionen
 
 | Bereich | Umsetzung |

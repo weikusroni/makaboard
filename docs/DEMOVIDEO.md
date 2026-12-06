@@ -104,6 +104,13 @@ Sprechertext fertig sind. Neue Lean-Vorlagen zeigen: in der Szene `lean` den Men
 Reine Logik (Zeitachse, Untertitel, Tonmischung, Bildfolge) liegt in `plan.ts` und ist in `tests/unit/demovideo.test.ts` geprüft.
 Typprüfung: `npm i --no-save playwright && npx tsc -p scripts/demo-video` (läuft auch in der CI).
 
+## Bildschirmfotos
+
+`NODE_PATH=$(npm root -g) npm run demo:screenshots` baut im echten Browser ein Beispiel-Board auf (Post-its, Mindmap,
+Dateien, Tabelle, Problemlösungsstory mit ausgefüllten „weil …“-Feldern; Ben arbeitet live mit, Reaktionen, Druckdialog)
+und schreibt `docs/screenshots/*.png` neu (1440×900 bei Faktor 1,5). Skript: `scripts/demo-video/screenshots.mts`,
+Raum „KVP Linie 3“ (wird vorher gelöscht). Nach einer Änderung der Oberfläche einfach neu laufen lassen.
+
 ## Grenzen
 
 - Native Auswahllisten (z. B. Papierformat) erscheinen nicht im Bild; das Skript setzt den Wert direkt.

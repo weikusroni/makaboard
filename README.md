@@ -49,6 +49,12 @@ Deutsch: [README.de.md](README.de.md)
 |---|---|
 | ![Sticky notes](docs/screenshots/sticky-notes.png) | ![Files](docs/screenshots/files.png) |
 
+| Lean templates (problem-solving story with 5-Why tree) | Print / PDF up to A0 |
+|---|---|
+| ![Lean template](docs/screenshots/lean.png) | ![Print dialog](docs/screenshots/print.png) |
+
+Screenshots and video are generated from a real browser session: `npm run demo:screenshots`, `npm run demo:video` (see `docs/DEMOVIDEO.md`).
+
 Security notes: permissions are checked on the server for every request and live change; an e-mail address only counts (for shares and `ADMIN_USERS`) when the identity provider does not report it as unverified (`email_verified=false`).
 
 ## Quick start
