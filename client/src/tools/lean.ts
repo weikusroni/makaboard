@@ -7,6 +7,7 @@ import { boardFontsReady } from "./fonts";
 import { lakehouse, osi } from "./lean/architecture";
 import { ACCENT, ACCENT_SOFT, BOLD, Builder, CARD, CAUSE, FIELD, HEAD, header, INK, LINE, MUTED, PROBLEM, type Layout, type TemplateFile } from "./lean/builder";
 import { processMap } from "./lean/processmap";
+import { sipoc } from "./lean/sipoc";
 import { randomId, viewportCenter } from "./scene";
 import { wrapToWidth } from "./textwrap";
 import { buildTable, layoutTable } from "./table";
@@ -21,7 +22,7 @@ import { buildTable, layoutTable } from "./table";
 
 type El = ExcalidrawElement;
 
-export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "dmaic" | "makigami" | "processmap" | "osi" | "osi-beispiel" | "lakehouse" | "n5w" | "ishikawa";
+export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "dmaic" | "makigami" | "processmap" | "sipoc" | "osi" | "osi-beispiel" | "lakehouse" | "n5w" | "ishikawa";
 
 export type LeanGroup = "lean" | "it" | "single";
 
@@ -31,6 +32,7 @@ export const LEAN_ITEMS: { kind: LeanKind; label: string; hint: string; group: L
   { kind: "kata", label: "Kata-Storyboard", hint: "Ziel, Ist, Hindernisse, Coaching-Fragen", group: "lean" },
   { kind: "dmaic", label: "DMAIC", hint: "Hypothese, messen, analysieren, verbessern, kontrollieren – in Runden", group: "lean" },
   { kind: "processmap", label: "Process Mapping", hint: "Abteilungen × Schritte, Ausführungs- und Durchlaufzeit", group: "lean" },
+  { kind: "sipoc", label: "SIPOC", hint: "Lieferant, Eingabe, Prozess, Ergebnis, Kunde – Spalten +/−", group: "lean" },
   { kind: "makigami", label: "Makigami", hint: "Schwimmbahnen je Stelle, Zeiten, Probleme, Ideen", group: "lean" },
   { kind: "osi", label: "OSI-Referenzmodell", hint: "7 Schichten, Spalten für eure Systeme", group: "it" },
   { kind: "osi-beispiel", label: "OSI-Beispiel: Web-App mit Datenbank", hint: "ausgefüllt mit Flussdiagramm-Formen", group: "it" },
@@ -418,6 +420,8 @@ function layoutOf(kind: LeanKind): Layout {
       return makigami();
     case "processmap":
       return processMap();
+    case "sipoc":
+      return sipoc();
     case "osi":
       return osi(false);
     case "osi-beispiel":

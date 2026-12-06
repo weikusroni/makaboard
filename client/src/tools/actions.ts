@@ -40,3 +40,13 @@ export function runBoardAction(action: BoardAction): boolean {
   target.dispatchEvent(event);
   return event.defaultPrevented;
 }
+
+/** Tastendruck aus einem eigenen Bedienelement (z. B. Regler) an das Board weiterreichen – etwa Strg+Z. */
+export function forwardKeyToBoard(e: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">): boolean {
+  const target =
+    document.querySelector<HTMLElement>(".board-canvas .excalidraw .excalidraw__canvas.interactive") ?? document.querySelector<HTMLElement>(".board-canvas .excalidraw");
+  if (!target) return false;
+  const event = new KeyboardEvent("keydown", { key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+}

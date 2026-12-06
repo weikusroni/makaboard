@@ -58,6 +58,10 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 > Prompt: „Ergänze in client/src/tools/print.ts das Papierformat A5 (148 × 210 mm) in PAPERS und prüfe in tests/unit/print.test.ts, dass eine Seite A5 hoch den richtigen Inhaltsbereich hat.“
 > Lernziel: reine Rechenlogik (Seitenplan) ändern und mit einem Einzeltest absichern.
 
+**6d. Deckkraft-Schnellwahl**
+> Prompt: „Ergänze im Stil-Menü (StyleMenu in client/src/board/SelectionBar.tsx) drei Knöpfe 25 %, 50 %, 100 % unter dem Regler. Nutze setOpacity aus client/src/tools/style.ts mit commit = true und ergänze eine Prüfung in tests/unit/style.test.ts.“
+> Lernziel: vorhandene Logik wiederverwenden statt neu schreiben; warum ergibt ein Klick genau einen Schritt für Strg+Z?
+
 ## Stufe 3 – mit Server (gemeinsam mit dem Entwickler)
 
 **7. Board duplizieren** – Button auf der Board-Karte in der Übersicht, neuer API-Endpunkt in `server/src/api.ts`.
@@ -71,15 +75,15 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 > Prompt: „In client/src/tools/lean.ts baut die Funktion pls() die Problemlösungs-Story. Ergänze im Feld ‚4. Wirksamkeitsüberprüfung‘ die Frage ‚Nach 3 Monaten noch wirksam?‘ mit Schreiblinie (wie ‚Ergebnis:‘). Erst erklären, welche Zahlen du änderst.“
 > Prüfen: Vorlage einfügen, am Rahmen verschieben und größer ziehen – die neue Zeile wandert und wächst mit.
 
-**10. SIPOC-Vorlage** – fünf Spalten Lieferant, Input, Prozess, Output, Kunde.
-> Prompt: „Plane eine SIPOC-Vorlage mit dem Builder aus client/src/tools/lean/builder.ts (field, text, header) und einem neuen Eintrag in LEAN_ITEMS. Vorbild ist client/src/tools/lean/processmap.ts. Noch nichts ändern – zeig mir die Schritte und welche Prüfung in tests/e2e.cjs dazukommt.“
+**10. Vorlage „Turtle-Diagramm“** – Prozess in der Mitte, sechs Felder drumherum (Eingaben, Ergebnisse, Mittel, Personal, Methoden, Kennzahlen).
+> Prompt: „Plane eine Turtle-Vorlage mit dem Builder aus client/src/tools/lean/builder.ts (field, text, header) und einem neuen Eintrag in LEAN_ITEMS. Vorbild ist client/src/tools/lean/sipoc.ts. Noch nichts ändern – zeig mir die Schritte und welche Prüfung in tests/e2e.cjs dazukommt.“
 
 **11. Neue Schicht im OSI-Beispiel** – eine weitere Karte „Load Balancer“ in der Spalte Netzwerk.
 > Prompt: „In client/src/tools/lean/architecture.ts stehen die Karten des OSI-Beispiels (cards, flow). Ergänze in Schicht 4 der Spalte ‚Netzwerk‘ eine Prozess-Karte ‚Load Balancer‘ und verbinde sie in flow. Erst erklären, dann bauen; danach npm test.“
 > Prüfen: OSI-Beispiel einfügen – die Karte sitzt in ihrer Zelle, der Pfeil trifft sie senkrecht; eine Spalte davor einfügen (+) schiebt sie mit.
 
-**12. Spalten zum Einfügen in einer eigenen Vorlage** – wie Process Mapping.
-> Prompt: „Erkläre mir anhand von client/src/tools/grid.ts, welche Kennzeichen (g: 'col', g: 'num', ph) eine Vorlage braucht, damit + / − für Spalten funktionieren. Dann die SIPOC-Vorlage aus Übung 10 so kennzeichnen und eine Prüfung in tests/unit/grid.test.ts ergänzen.“
+**12. Spalten zum Einfügen in einer eigenen Vorlage** – wie Process Mapping und SIPOC.
+> Prompt: „Erkläre mir anhand von client/src/tools/grid.ts und client/src/tools/lean/sipoc.ts, welche Kennzeichen (g: 'col', g: 'num', ph) eine Vorlage braucht, damit + / − für Spalten funktionieren, und warum die Hinweistexte in SIPOC beim Einfügen nicht kopiert werden. Dann die Turtle-Vorlage aus Übung 10 so kennzeichnen und eine Prüfung in tests/unit/grid.test.ts ergänzen.“
 
 Das Repository enthält den Skill **apple-design** (`.claude/skills/`). Copilot nutzt ihn automatisch, wenn es um Animationen, Gesten oder Bedienung geht – du kannst ihn auch direkt ansprechen: „Nutze den Skill apple-design und prüfe die Reaktions-Popups.“
 

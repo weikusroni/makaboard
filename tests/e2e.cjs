@@ -1085,7 +1085,7 @@ async function socketFor(context) {
       await sleep(300);
       const pls = await leanInfo(plsId);
       check(
-        leanItems === 11 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 65 && pls.texts.includes("Grund-\nproblem") && pls.texts.includes("Warum 5") && pls.texts.includes("PLS-Nr.:") && pls.texts.includes("Moderator:"),
+        leanItems === 12 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 65 && pls.texts.includes("Grund-\nproblem") && pls.texts.includes("Warum 5") && pls.texts.includes("PLS-Nr.:") && pls.texts.includes("Moderator:"),
         "Problemlösungsstory wie die Papiervorlage: Kopf mit Moderator/PLS-Nr., 5×Warum-Spalten mit Baum, Maßnahmen-Tabelle (12 Zeilen), Lean-Menü im Bild (scrollt bei wenig Höhe)",
         JSON.stringify({ leanItems, ...pls, texts: pls.texts.length, rel: undefined }),
       );
@@ -1326,6 +1326,38 @@ async function socketFor(context) {
         lake.name === "Data Lakehouse" && lake.layers.length === 7 && ["Bronze", "Silber", "Gold"].every((w) => lake.layers.some((t) => t.startsWith(w))) && lake.cols === 4 && lake.person && lake.db && lake.links >= 15,
         "Data Lakehouse: Quellen bis Nutzung in Schichten (Bronze, Silber, Gold), Domänen als Spalten, Beispiel verbunden",
         JSON.stringify({ ...lake, texts: lake.texts.length }),
+      );
+      // SIPOC: fünf Spalten, Spalte per + einfügen, Strg+Z
+      const sipocId = await insertLeanVia("SIPOC");
+      const sipocInfo = () =>
+        e.evaluate((fid) => {
+          const all = window.__tb.api.getSceneElements();
+          const f = all.find((x) => x.id === fid);
+          return {
+            name: f.name,
+            w: Math.round(f.width),
+            cols: all.filter((x) => x.frameId === fid && x.customData && x.customData.g === "col").length,
+            heads: all.filter((x) => x.frameId === fid && x.type === "text" && x.customData && x.customData.ph === "Spalte").sort((p, q) => p.x - q.x).map((x) => x.text),
+          };
+        }, sipocId);
+      const sp0 = await sipocInfo();
+      await e.evaluate((fid) => {
+        const api = window.__tb.api;
+        const f = api.getSceneElements().find((x) => x.id === fid);
+        api.updateScene({ appState: { selectedElementIds: { [fid]: true } } });
+        api.scrollToContent([f], { fitToViewport: true, viewportZoomFactor: 0.8, animate: false });
+      }, sipocId);
+      await sleep(400);
+      await e.getByRole("button", { name: "Spalte einfügen zwischen Spalte 3 und 4" }).click();
+      await sleep(400);
+      const sp1 = await sipocInfo();
+      await e.keyboard.press("Control+z");
+      await sleep(400);
+      const sp2 = await sipocInfo();
+      check(
+        sp0.name === "SIPOC" && sp0.cols === 5 && sp0.heads.join("|") === "S · Lieferant|I · Eingabe|P · Prozess|O · Ergebnis|C · Kunde" && sp1.cols === 6 && sp1.w === sp0.w + 420 && sp1.heads[3] === "Spalte" && JSON.stringify(sp2) === JSON.stringify(sp0),
+        "SIPOC: Lieferant, Eingabe, Prozess, Ergebnis, Kunde; Spalte per + einfügen, Strg+Z",
+        JSON.stringify({ sp0, sp1, sp2 }),
       );
       const dmId = await insertLeanVia("DMAIC");
       const dm = await leanInfo(dmId);
@@ -1862,6 +1894,82 @@ async function socketFor(context) {
       await sleep(500);
       const s6 = await byPost(s1.post);
       check(dup === before + 1 && s5.post === true && s5.stamp === true && s6.post === false && s6.stamp === false, "Mehr-Menü: Duplizieren (Kopie mit eigenem Vermerk), Löschen, Strg+Z", JSON.stringify({ before, dup, s5, s6 }));
+
+      // Stil (Kontextleiste): Deckkraft für eine Mehrfachauswahl samt Beschriftungen, ein Schritt für Strg+Z
+      const styleOf = (list) =>
+        a.evaluate((l) => {
+          const all = window.__tb.api.getSceneElements();
+          return l.map((id) => {
+            const el = all.find((e) => e.id === id);
+            const label = all.find((e) => e.containerId === id);
+            const st = all.find((e) => e.id === `${id}-stamp`);
+            return { op: el.opacity, label: label ? label.opacity : null, stamp: st ? st.opacity : null, round: el.roundness ? el.roundness.type : null };
+          });
+        }, list);
+      const openStyle = async (list) => {
+        await a.evaluate((l) => {
+          const api = window.__tb.api;
+          api.scrollToContent(api.getSceneElements().filter((x) => l.includes(x.id)), { fitToViewport: true, viewportZoomFactor: 0.5, animate: false });
+          api.updateScene({ appState: { selectedElementIds: Object.fromEntries(l.map((id) => [id, true])) } });
+        }, list);
+        await a.waitForSelector(".selection-bar", { timeout: 5000 });
+        await a.locator(".selection-bar").getByRole("button", { name: "Stil" }).click();
+        await a.waitForSelector(".style-menu", { timeout: 5000 });
+      };
+      await openStyle(ids);
+      const styleSlider = a.getByRole("slider", { name: "Deckkraft" });
+      const op0 = await styleOf(ids);
+      await styleSlider.fill("40");
+      await sleep(300);
+      const op1 = await styleOf(ids);
+      const shown = await a.locator(".style-value").innerText();
+      // Pfeiltaste im Regler verschiebt nicht die Auswahl
+      const xs0 = await a.evaluate((l) => l.map((id) => window.__tb.api.getSceneElements().find((e) => e.id === id).x), ids);
+      await styleSlider.press("ArrowRight");
+      await sleep(300);
+      const xs1 = await a.evaluate((l) => l.map((id) => window.__tb.api.getSceneElements().find((e) => e.id === id).x), ids);
+      const op2 = await styleOf(ids);
+      await a.keyboard.press("Control+z");
+      await sleep(300);
+      await a.keyboard.press("Control+z");
+      await sleep(400);
+      const op3 = await styleOf(ids);
+      check(
+        op0.every((o) => o.op === 100) && op1.every((o) => o.op === 40 && o.label === 40) && shown === "40 %" && JSON.stringify(xs0) === JSON.stringify(xs1) && op2.every((o) => o.op === 41) && op3.every((o) => o.op === 100 && o.label === 100),
+        "Stil: Deckkraft für Mehrfachauswahl samt Text, Pfeiltasten im Regler, Strg+Z je Schritt",
+        JSON.stringify({ op0, op1, shown, xs0, xs1, op2, op3 }),
+      );
+      // Post-it mit Vermerk: Vermerk wird mit durchsichtig; Kanten rund/eckig nur, wo unterstützt
+      await a.keyboard.press("Escape");
+      await openStyle([s1.post]);
+      await styleSlider.fill("30");
+      await sleep(300);
+      await a.locator(".style-menu").getByRole("button", { name: "Rund" }).click();
+      await sleep(300);
+      const [pv] = await styleOf([s1.post]);
+      await a.locator(".selection-bar").getByRole("button", { name: "Stil" }).click();
+      await a.locator(".selection-bar").getByRole("button", { name: "Stil" }).click();
+      await a.locator(".style-menu").getByRole("button", { name: "Eckig" }).click();
+      await sleep(300);
+      const [pe] = await styleOf([s1.post]);
+      const ellId = await a.evaluate(() => {
+        const api = window.__tb.api;
+        const f = api.getSceneElements().find((e) => e.customData && e.customData.tb === "postit");
+        const id = "style-ellipse";
+        const base = { ...f, id, type: "ellipse", customData: undefined, boundElements: null, x: f.x, y: f.y + 400, opacity: 100, roundness: null, version: 1, versionNonce: 1, groupIds: [], frameId: null };
+        api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), base], captureUpdate: "IMMEDIATELY" });
+        return id;
+      });
+      await openStyle([ellId]);
+      const ellRound = await a.locator(".style-menu").getByRole("button", { name: "Rund" }).count();
+      const ellSlider = await styleSlider.count();
+      await a.screenshot({ path: `${SHOTS}/04g-stil.png` });
+      await a.keyboard.press("Escape");
+      check(
+        pv.op === 30 && pv.label === 30 && pv.stamp === 30 && pv.round === 3 && pe.round === null && ellRound === 0 && ellSlider === 1,
+        "Stil: Post-it samt Vermerk durchsichtig, Kanten rund/eckig; Ellipse ohne Kanten-Umschalter",
+        JSON.stringify({ pv, pe, ellRound, ellSlider }),
+      );
 
       // Drucken als Poster (Strg+P): ganzes Board auf A4, drei Seiten nebeneinander; Bereich aufziehen
       await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {} } }));

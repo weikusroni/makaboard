@@ -364,3 +364,23 @@ export const IconFitView = (p: P) => (
     <rect x="8.5" y="8.5" width="7" height="7" rx="1.5" />
   </Icon>
 );
+
+/** Stil: Deckkraft (halb gefüllter Kreis) */
+export const IconOpacity = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />
+  </Icon>
+);
+/** Kante rund */
+export const IconCornerRound = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 19V11a6 6 0 0 1 6-6h8" />
+  </Icon>
+);
+/** Kante eckig */
+export const IconCornerSharp = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 19V5h14" />
+  </Icon>
+);

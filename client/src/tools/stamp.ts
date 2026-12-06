@@ -131,7 +131,7 @@ export function buildStamp(postit: El, text: string): El {
     { regenerateIds: false },
   );
   const at = stampPlacement(postit, el!.width, el!.height);
-  return { ...el!, ...at, frameId: postit.frameId ?? null } as El;
+  return { ...el!, ...at, frameId: postit.frameId ?? null, opacity: postit.opacity ?? 100 } as El;
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
@@ -167,8 +167,9 @@ export function syncStamps(all: readonly El[]): El[] | null {
     }
     const at = stampPlacement(p, s.width, s.height);
     const frameId = p.frameId ?? null;
-    if (s.isDeleted || !s.locked || !near(s.x, at.x) || !near(s.y, at.y) || Math.abs((s.angle || 0) - at.angle) > 1e-6 || (s.frameId ?? null) !== frameId) {
-      changed.set(s.id, newElementWith(s, { ...at, angle: at.angle as never, frameId, isDeleted: false, locked: true }));
+    const opacity = p.opacity ?? 100; // Deckkraft wie das Post-it
+    if (s.isDeleted || !s.locked || !near(s.x, at.x) || !near(s.y, at.y) || Math.abs((s.angle || 0) - at.angle) > 1e-6 || (s.frameId ?? null) !== frameId || s.opacity !== opacity) {
+      changed.set(s.id, newElementWith(s, { ...at, angle: at.angle as never, frameId, isDeleted: false, locked: true, opacity }));
     }
   }
   for (const p of all) {

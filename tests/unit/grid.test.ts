@@ -134,3 +134,43 @@ describe("Raster-Vorlagen: Spalten und Bahnen", () => {
     expect(outside(texts() as string[])).toBe(n0);
   });
 });
+
+describe("SIPOC", () => {
+  const setup = () => {
+    const { elements, frameId } = buildLean("sipoc", 0, 0);
+    const api = fakeApi(elements);
+    return { api, fid: frameId!, frame: () => api.scene.find((e) => e.id === frameId)! };
+  };
+  const heads = (els: El[], fid: string) =>
+    els
+      .filter((e) => e.type === "text" && e.frameId === fid && (e.customData as { ph?: string }).ph === "Spalte")
+      .sort((a, b) => a.x - b.x)
+      .map((e) => (e as El & { text: string }).text);
+
+  it("fünf Spalten Lieferant, Eingabe, Prozess, Ergebnis, Kunde; nur Spalten einfügbar", () => {
+    const { api, fid } = setup();
+    const g = gridOf(live(api), fid)!;
+    expect(g.cols).toHaveLength(5);
+    expect(g.canCols).toBe(true);
+    expect(g.canLanes).toBe(false);
+    expect(heads(live(api), fid)).toEqual(["S · Lieferant", "I · Eingabe", "P · Prozess", "O · Ergebnis", "C · Kunde"]);
+  });
+
+  it("Spalte + / −: neue Spalte mit Platzhalter, Rahmen wächst und schrumpft, Kunde rückt nach", () => {
+    const { api, fid, frame } = setup();
+    const w0 = frame().width;
+    const kunde = () => live(api).find((e) => (e as El & { text?: string }).text === "C · Kunde")!.x;
+    const k0 = kunde();
+    expect(insertBand(api as never, fid, "x", 3)).toBe(true);
+    expect(gridOf(live(api), fid)!.cols).toHaveLength(6);
+    expect(frame().width).toBeCloseTo(w0 + 420);
+    expect(kunde()).toBeCloseTo(k0 + 420);
+    expect(heads(live(api), fid)).toContain("Spalte");
+    // Hinweistexte werden nicht mitkopiert
+    expect(live(api).filter((e) => e.frameId === fid && (e as El & { text?: string }).text?.startsWith("Output")).length).toBe(1);
+    expect(removeBand(api as never, fid, "x", 3)).toBe(true);
+    expect(gridOf(live(api), fid)!.cols).toHaveLength(5);
+    expect(frame().width).toBeCloseTo(w0);
+    expect(kunde()).toBeCloseTo(k0);
+  });
+});

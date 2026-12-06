@@ -3461,3 +3461,60 @@ table.members select {
   background: rgba(47, 73, 209, 0.08);
   pointer-events: none;
 }
+
+/* ---------- Stil der Auswahl: Deckkraft und Kanten (Kontextleiste) ---------- */
+.bar-style {
+  position: relative;
+  pointer-events: auto;
+}
+.style-menu {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 264px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.style-menu.above {
+  bottom: calc(100% + 10px);
+}
+.style-menu.below {
+  top: calc(100% + 10px);
+}
+.style-row {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font: 13px var(--font-ui);
+  color: var(--ink);
+}
+.style-label {
+  color: var(--muted);
+}
+.style-value {
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.style-row input[type="range"] {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--accent, #1971c2);
+}
+.style-seg {
+  grid-column: 2 / 4;
+  display: flex;
+  gap: 4px;
+}
+.style-seg .bar-btn {
+  flex: 1;
+  justify-content: center;
+  min-height: 40px;
+}

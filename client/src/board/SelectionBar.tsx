@@ -13,6 +13,8 @@ import {
   IconDistributeH,
   IconDistributeV,
   IconChild,
+  IconCornerRound,
+  IconCornerSharp,
   IconDownload,
   IconDuplicate,
   IconExternal,
@@ -24,6 +26,7 @@ import {
   IconLink,
   IconMarker,
   IconMore,
+  IconOpacity,
   IconOpen,
   IconPencilTip,
   IconPlus,
@@ -31,7 +34,7 @@ import {
   IconTidy,
   IconTrash,
 } from "../components/icons";
-import { runBoardAction, type BoardAction } from "../tools/actions";
+import { forwardKeyToBoard, runBoardAction, type BoardAction } from "../tools/actions";
 import { arrangeSelection, selectionUnits, type ArrangeKind } from "../tools/arrange";
 import { isArrow, recolor } from "../tools/connect";
 import { flowData, flowFill, recolorFlow, selectedFlowLabel } from "../tools/flow";
@@ -39,6 +42,7 @@ import { addMindmapNode, relayoutSelectedMindmap } from "../tools/mindmap";
 import { PEN_ORDER, penOf, PENS, restyleStrokes, SIZE_LABELS } from "../tools/pen";
 import { isPostit, POSTIT_COLORS, recolorPostits } from "../tools/postit";
 import { isTableCell, tableCommand, tableIdOf, tableSelection } from "../tools/table";
+import { opacitySnapshot, setOpacity, setRoundness, styleState } from "../tools/style";
 import { isHighlight } from "../tools/textstyle";
 import { cardData, type CardData } from "./insert";
 import { canReact, myReactions, ReactionPicker } from "./Overlays";
@@ -349,6 +353,120 @@ function MoreMenu({ below, single }: { below: boolean; single: boolean }) {
   );
 }
 
+/**
+ * Stil (wie in Miro hinter einem Knopf): Deckkraft 0–100 % für alles außer Rahmen, Kanten rund/eckig für
+ * Rechteck, Raute und Post-it. Ziehen zeigt live, Loslassen ergibt einen Schritt für Strg+Z.
+ */
+function StyleMenu({ api, ids, below }: { api: ExcalidrawImperativeAPI; ids: string[]; below: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const slider = useRef<HTMLInputElement>(null);
+  const down = useFlip(menu, open, below);
+  const state = styleState(api.getSceneElements(), ids);
+  const [drag, setDrag] = useState<number | null>(null);
+  const before = useRef<Map<string, number> | null>(null); // Stand vor dem Ziehen
+  const value = drag ?? state.opacity ?? 100;
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  // natives „change“ kommt beim Loslassen (Maus) bzw. je Pfeiltaste – dann festschreiben
+  useEffect(() => {
+    const el = slider.current;
+    if (!el) return;
+    const commit = () => {
+      setOpacity(api, ids, Number(el.value), true, before.current ?? undefined);
+      before.current = null;
+      setDrag(null);
+    };
+    el.addEventListener("change", commit);
+    return () => el.removeEventListener("change", commit);
+  });
+  return (
+    <span className="bar-style" ref={ref}>
+      <button
+        type="button"
+        className={`bar-btn bar-icon${open ? " on" : ""}`}
+        title="Stil: Deckkraft und Kanten"
+        aria-label="Stil"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <IconOpacity size={18} />
+      </button>
+      {open && (
+        <div ref={menu} className={`style-menu ${down ? "below" : "above"}`} role="dialog" aria-label="Stil">
+          <label className="style-row">
+            <span className="style-label">Deckkraft</span>
+            <input
+              ref={slider}
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={value}
+              aria-label="Deckkraft"
+              aria-valuetext={`${value} %`}
+              // Pfeiltasten bewegen den Regler, nicht die Auswahl; Strg+Z/Y gehen ans Board
+              onKeyDown={(e) => {
+                if (e.key === "Escape") return;
+                e.stopPropagation();
+                if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) {
+                  e.preventDefault();
+                  forwardKeyToBoard(e.nativeEvent);
+                }
+              }}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                before.current ??= opacitySnapshot(api.getSceneElementsIncludingDeleted(), ids);
+                setDrag(v);
+                setOpacity(api, ids, v, false);
+              }}
+            />
+            <span className="style-value">{state.opacity === null && drag === null ? "–" : `${value} %`}</span>
+          </label>
+          {state.roundable && (
+            <div className="style-row">
+              <span className="style-label">Kanten</span>
+              <div className="style-seg" role="group" aria-label="Kanten">
+                {([false, true] as const).map((round) => {
+                  const Icon = round ? IconCornerRound : IconCornerSharp;
+                  const label = round ? "Rund" : "Eckig";
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      className={`bar-btn${state.round === round ? " on" : ""}`}
+                      aria-pressed={state.round === round}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setRoundness(api, ids, round);
+                        focusBoard();
+                      }}
+                    >
+                      <Icon size={16} /> {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </span>
+  );
+}
+
 /** Kontextleiste über der Auswahl: Post-it-Farben, Mindmap-Aktionen, Datei/Link öffnen. */
 export function SelectionBar({
   api,
@@ -575,6 +693,8 @@ export function SelectionBar({
   const arrange = bar.units >= 2 && bar.mode !== "table";
   // Ebenen/Duplizieren/Löschen: nicht für Tabellenzellen, Rahmen (Vorlagen) und Mindmap-Äste – die haben eigene Regeln
   const more = bar.mode !== "table" && bar.mode !== "frame" && bar.mode !== "mindmap";
+  // Stil (Deckkraft/Kanten): überall, wo es das Mehr-Menü gibt – Rahmen selbst sind ausgenommen
+  const style = more && styleState(api.getSceneElements(), bar.ids).any;
   if (!content && !arrange) return null;
 
   return (
@@ -614,9 +734,15 @@ export function SelectionBar({
           </span>
         </>
       )}
-      {more && (
+      {style && (
         <>
           <span className="bar-sep" />
+          <StyleMenu key={bar.ids.join(",")} api={api} ids={bar.ids} below={bar.below} />
+        </>
+      )}
+      {more && (
+        <>
+          {!style && <span className="bar-sep" />}
           <MoreMenu below={bar.below} single={bar.ids.length === 1} />
         </>
       )}
