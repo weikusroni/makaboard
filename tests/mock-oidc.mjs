@@ -30,7 +30,9 @@ const provider = new Provider(issuer, {
   },
   cookies: { keys: ["nur-fuer-tests"] },
   async findAccount(_ctx, id) {
-    const name = id.charAt(0).toUpperCase() + id.slice(1);
+    // „vorname.nachname“ → „Vorname Nachname“ (Produktvideo), sonst „Name Test“
+    const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+    const [first, last] = id.includes(".") ? id.split(".", 2).map(cap) : [cap(id), "Test"];
     return {
       accountId: id,
       async claims() {
@@ -40,9 +42,9 @@ const provider = new Provider(issuer, {
           sub: `sub-${id}`,
           email: `${fake ? id.slice(5) : id}@example.com`,
           email_verified: !fake,
-          name: `${name} Test`,
-          given_name: name,
-          family_name: "Test",
+          name: `${first} ${last}`,
+          given_name: first,
+          family_name: last,
           preferred_username: id,
         };
       },

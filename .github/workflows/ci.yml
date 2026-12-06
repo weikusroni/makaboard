@@ -68,6 +68,8 @@ jobs:
         run: |
           npm install --no-save playwright@1.63.0
           node tests/e2e.cjs
+      - name: Typprüfung Produktvideo-Skript
+        run: npx tsc -p scripts/demo-video
       - name: Protokolle bei Fehler
         if: failure()
         run: tail -n 100 app.log oidc.log || true

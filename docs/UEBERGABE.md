@@ -43,5 +43,7 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
 ## Zum Mitentwickeln für Fachanwender
 
 Fachanwender können kleine Änderungen selbst mit GitHub Copilot umsetzen (Übungen: `docs/UEBUNGEN.md`).
+Ein Überblicksvideo für neue Nutzer entsteht per Skript (`npm run demo:video`, `docs/DEMOVIDEO.md`) –
+nur gegen eine Test-Instanz laufen lassen.
 Hilfreich ist: ein internes Git-Repository (Fork) mit Schreibrecht, eine Test-Instanz (gleiche Compose-Datei,
 eigene Datenbank) und eine kurze Abnahme, bevor etwas auf die produktive Instanz geht.

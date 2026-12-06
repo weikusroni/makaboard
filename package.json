@@ -18,7 +18,8 @@
     "start": "node server/dist/index.js",
     "test:e2e": "node tests/e2e.cjs",
     "mock-oidc": "node tests/mock-oidc.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo:video": "node scripts/demo-video/make.mts"
   },
   "dependencies": {
     "compression": "^1.8.1",

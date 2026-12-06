@@ -13,7 +13,7 @@ Zwei Ebenen, beide laufen bei jedem Push automatisch (GitHub Actions, `.github/w
   Rechte (`server/src/access.ts`), Kontingente (`limits.ts`), Geometrie der Verbinder,
   Tabellen-Layout, Abgleich der Lean-Rahmen (verschieben, löschen, wiederherstellen, Größe), Spalten und Bahnen
   in Raster-Vorlagen (`tests/unit/grid.test.ts`: einfügen, entfernen, bis auf eine Spalte verkleinern – alles bleibt im Rahmen,
-  Kopfzeile und Legende werden nie kopiert), Aussehen neuer Verbindungen (`connectors.test.ts`), Board-Suche und Prüfung der Bibliotheksdaten (`search.test.ts`), Ausrichten/Verteilen (`arrange.test.ts`), Post-it-Vermerk und Kürzel der Excalidraw-Aktionen (`stamp.test.ts`), Seitenplan beim Drucken (`print.test.ts`), Deckkraft und Kanten (`style.test.ts`), SIPOC-Spalten (`grid.test.ts`).
+  Kopfzeile und Legende werden nie kopiert), Aussehen neuer Verbindungen (`connectors.test.ts`), Board-Suche und Prüfung der Bibliotheksdaten (`search.test.ts`), Ausrichten/Verteilen (`arrange.test.ts`), Post-it-Vermerk und Kürzel der Excalidraw-Aktionen (`stamp.test.ts`), Seitenplan beim Drucken (`print.test.ts`), Deckkraft und Kanten (`style.test.ts`), Zeitachse/Untertitel/Tonmischung des Produktvideos (`demovideo.test.ts`), SIPOC-Spalten (`grid.test.ts`).
   Excalidraw läuft dafür in jsdom; `tests/unit/setup-dom.ts` ersetzt Schriften und Textmessung grob.
 - **Endetest**, wenn mehrere Nutzer, der Server, die Datenbank oder echte Bedienung beteiligt sind:
   Anmeldung, Teilen, Live-Änderungen, Upload, Kontextleiste, Menüs, Missbrauchsschutz, Griffe + / − an Raster-Vorlagen

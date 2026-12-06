@@ -5,6 +5,10 @@
 Selbst gehostetes Team-Whiteboard (Open-Source-Alternative zu Miro), gebaut auf [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT-Lizenz). English: [README.md](README.md)
 Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb mit **Docker Compose**.
 
+**MakaBoard in 70 Sekunden** – aufs Bild klicken zum Abspielen:
+
+[![MakaBoard-Produktvideo](docs/media/makaboard-demo.jpg)](docs/media/makaboard-demo.mp4)
+
 ## Funktionen
 
 | Bereich | Umsetzung |
@@ -287,9 +291,14 @@ Dateien (PDF/Excel/Word mit Vorschau, Öffnen, Download, Rechte), Links und Vide
 Zugriffsschutz, „wer schreibt gerade“, Tabellen (Tab, Zeilen, Einfügen aus Excel), Wertstrom, Power BI, Teilen einzelner Boards,
 Reaktionen, Rechteänderungen ohne Neuladen, Flussdiagramm-Formen, Fangpunkte und angedockte Pfeile, Lostippen, Textformat,
 Hervorheben, Rahmenfarbe, Stifte, Mindmap-Äste, Lean-Vorlagen (Problemlösungsstory, Ishikawa, Kata, DMAIC, Process Mapping mit Spalten/Bahnen, SIPOC, OSI, Lakehouse, Größe ändern), Formauswahl am Pfeilende, Linien-Optionen, übernommener Linienstil, „Alles anzeigen“, Wertstrom-Größen, geteilte Boards (auch für Admins), Vorschaubilder, Speicherung und Abmeldung
-Stil (Deckkraft, Kanten) (166 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 90 Tests) für Rechte, Board-Suche, Seitenplan beim Drucken, Ausrichten/Verteilen, Deckkraft und Kanten, Post-it-Vermerk, Bibliotheks-Daten,
+Stil (Deckkraft, Kanten) (166 Prüfungen). Dazu kommen schnelle Einzeltests ohne Browser und Datenbank (`npm test`, rund 4 Sekunden, 99 Tests) für Rechte, Produktvideo-Zeitachse und -Tonmischung, Board-Suche, Seitenplan beim Drucken, Ausrichten/Verteilen, Deckkraft und Kanten, Post-it-Vermerk, Bibliotheks-Daten,
 Upload-Kontingent, Verbinder-Geometrie, Tabellen-Layout, Lean-Vorlagen und das Einfügen/Entfernen von Spalten und Bahnen. Bei jedem Push prüft GitHub Actions
 (`.github/workflows/ci.yml`) Typen, Einzeltests, Abhängigkeiten (`npm audit`), Build und den Endetest. Welche Prüfung wohin gehört: `docs/TESTS.md`. Testdateien liegen in `tests/fixtures/`. Ohne `ADMIN_USERS=chef@example.com` wird die Admin-Prüfung übersprungen.
+
+### Produktvideo
+
+`NODE_PATH=$(npm root -g) npm run demo:video` spielt ein Drehbuch im echten Chrome ab und schneidet daraus ein
+MP4-Video (1920×1080) mit Sprecherstimme (eigene Aufnahme oder Piper, lokal), Hintergrundmusik und Untertiteln. Details: `docs/DEMOVIDEO.md`.
 
 ## Lizenzen
 

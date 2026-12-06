@@ -1,0 +1,31 @@
+1
+00:00:00,001 --> 00:00:04,145
+Das ist MakaBoard – das Whiteboard für Lean-Teams, das ihr selbst betreibt.
+
+2
+00:00:05,410 --> 00:00:11,666
+Ein Board ist in Sekunden angelegt – im eigenen Team-Raum, mit Rechten für Bearbeiter und Leser.
+
+3
+00:00:12,520 --> 00:00:17,320
+Ideen sammelt ihr wie an der Tafel: Post-its in Farbe, direkt beschriftet.
+
+4
+00:00:26,995 --> 00:00:36,611
+Die Lean-Werkzeuge bringen fertige Vorlagen mit: Problemlösungsstory mit 5-Warum-Baum, Ishikawa, Kata, SIPOC, Makigami und Wertstrom.
+
+5
+00:00:38,581 --> 00:00:44,047
+Das Team arbeitet live zusammen. Jeder sieht Änderungen und Mauszeiger der anderen sofort.
+
+6
+00:00:46,970 --> 00:00:51,226
+Mit dem Laserpointer zeigt ihr im Meeting, worüber gerade gesprochen wird.
+
+7
+00:00:52,085 --> 00:00:58,085
+Drucken oder als Vektor-PDF speichern – bis zum Poster in A0 für die Tafel am Shopfloor.
+
+8
+00:00:58,939 --> 00:01:05,029
+MakaBoard ist Open Source unter MIT-Lizenz. Probiert es aus – den Link findet ihr auf GitHub.

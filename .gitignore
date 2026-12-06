@@ -6,3 +6,4 @@ backups
 .env
 *.log
 .env.dev
+demo-video-out
