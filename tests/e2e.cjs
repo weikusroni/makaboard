@@ -1085,7 +1085,7 @@ async function socketFor(context) {
       await sleep(300);
       const pls = await leanInfo(plsId);
       check(
-        leanItems === 12 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 65 && pls.texts.includes("Grund-\nproblem") && pls.texts.includes("Warum 5") && pls.texts.includes("PLS-Nr.:") && pls.texts.includes("Moderator:"),
+        leanItems === 13 && pls.name === "Problemlösungsstory" && pls.locked >= 30 && pls.links === 10 && pls.cells === 65 && pls.texts.includes("Grund-\nproblem") && pls.texts.includes("Warum 5") && pls.texts.includes("PLS-Nr.:") && pls.texts.includes("Moderator:"),
         "Problemlösungsstory wie die Papiervorlage: Kopf mit Moderator/PLS-Nr., 5×Warum-Spalten mit Baum, Maßnahmen-Tabelle (12 Zeilen), Lean-Menü im Bild (scrollt bei wenig Höhe)",
         JSON.stringify({ leanItems, ...pls, texts: pls.texts.length, rel: undefined }),
       );
@@ -1359,6 +1359,186 @@ async function socketFor(context) {
         "SIPOC: Lieferant, Eingabe, Prozess, Ergebnis, Kunde; Spalte per + einfügen, Strg+Z",
         JSON.stringify({ sp0, sp1, sp2 }),
       );
+      // Zeitplan (Gantt): Dialog mit Darstellung, Zeitraum und Zeilen; Balken rasten ein; Zeitachse ändern behält Termine
+      {
+        // an eine freie Stelle, damit der Zeitplan nicht auf anderen Vorlagen landet
+        const freeSpot = () => e.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: -40000 - Math.random() * 5000, scrollY: -20000, zoom: { value: 1 } } }));
+        await blank();
+        await freeSpot();
+        await e.locator(".toolbar").getByRole("button", { name: "Lean-Werkzeuge" }).click();
+        await e.getByRole("menuitem", { name: /Zeitplan/ }).click();
+        await e.waitForSelector(".gantt-dialog", { timeout: 5000 });
+        const dlg = e.locator(".gantt-dialog");
+        await dlg.getByRole("button", { name: "Monate", exact: true }).click();
+        await dlg.getByLabel("Von").fill("2027-01-01");
+        await dlg.getByLabel("Bis").fill("2027-06-30");
+        await dlg.getByRole("button", { name: "Weniger Zeilen" }).click();
+        await dlg.getByRole("button", { name: "Weniger Zeilen" }).click();
+        const facts = await dlg.locator(".gantt-facts").innerText();
+        const rowsText = await dlg.locator(".gantt-rows-value").innerText();
+        await dlg.getByRole("button", { name: "Einfügen" }).click();
+        await e.waitForSelector(".gantt-dialog", { state: "detached", timeout: 5000 });
+        await sleep(900);
+        const ganttInfo = () =>
+          e.evaluate(() => {
+            const api = window.__tb.api;
+            const all = api.getSceneElements();
+            const f = all.find((x) => x.type === "frame" && x.customData && x.customData.kind === "gantt" && api.getAppState().selectedElementIds[x.id]) || all.filter((x) => x.type === "frame" && x.customData && x.customData.kind === "gantt").pop();
+            const own = all.filter((x) => x.customData && x.customData.tpl === f.id);
+            const area = own.find((x) => x.customData.ga === "area");
+            const lanes = own.filter((x) => x.customData.g === "lane").sort((a, b) => a.y - b.y);
+            const items = own.filter((x) => x.customData.gantt).map((x) => ({ id: x.id, type: x.type, x: x.x, y: x.y, w: x.width, h: x.height, dates: x.customData.gantt, lane: lanes.findIndex((l) => x.y + x.height / 2 >= l.y && x.y + x.height / 2 < l.y + l.height) }));
+            const unitTexts = own.filter((x) => x.type === "text" && x.containerId && own.some((c) => c.id === x.containerId && c.customData.ga === "unit")).sort((a, b) => a.x - b.x).map((x) => x.text);
+            const foot = own.find((x) => x.customData.ga === "foot");
+            const lines = own.filter((x) => x.customData.ga === "line");
+            const today = own.find((x) => x.customData.ga === "today");
+            return {
+              id: f.id,
+              name: f.name,
+              meta: f.customData.gantt,
+              w: Math.round(f.width),
+              x0: area.x,
+              colW: area.width / f.customData.gantt.n,
+              lanes: lanes.length,
+              laneY: lanes.map((l) => l.y),
+              items,
+              unitTexts,
+              footY: Math.round(foot.y),
+              linesToFoot: lines.every((l) => Math.abs(l.y + l.height - (foot.y + foot.height)) < 1),
+              shades: own.filter((x) => x.customData.ga === "shade").length,
+              today: today && { opacity: today.opacity, gd: today.customData.gd, inside: today.x >= area.x && today.x <= area.x + area.width },
+            };
+          });
+        const g0 = await ganttInfo();
+        const bars0 = g0.items.filter((i) => i.type === "rectangle").sort((a, b) => a.y - b.y);
+        check(
+          /6 Monate/.test(facts) && /Januar 2027 bis Juni 2027/.test(facts) && rowsText.startsWith("4") &&
+            g0.name === "Zeitplan" && g0.meta.scale === "month" && g0.meta.from === "2027-01-01" && g0.meta.to === "2027-06-30" && g0.meta.n === 6 &&
+            g0.lanes === 4 && g0.unitTexts.join("|") === "Januar|Februar|März|April|Mai|Juni" && bars0.length === 2 && g0.items.some((i) => i.type === "diamond") &&
+            bars0[0].dates.s === "2027-01-01" && bars0[0].dates.e === "2027-02-28",
+          "Zeitplan (Gantt): Dialog (Monate, von–bis, Zeilen, Spaltenzahl live), Zeitachse Januar–Juni, 4 Zeilen, Beispielbalken und Meilenstein",
+          JSON.stringify({ facts, rowsText, meta: g0.meta, lanes: g0.lanes, units: g0.unitTexts, bars: bars0.map((b) => b.dates) }),
+        );
+        // ersten Balken mit der Maus 1,4 Spalten nach rechts ziehen → rastet um einen Monat ein; Strg+Z
+        await blank();
+        const grab = await sceneToClient(e, bars0[0].x + 30, bars0[0].y + bars0[0].h / 2);
+        const zoom = await e.evaluate(() => window.__tb.api.getAppState().zoom.value);
+        await e.mouse.move(grab.x, grab.y);
+        await e.mouse.down();
+        for (let i = 1; i <= 10; i++) await e.mouse.move(grab.x + (1.4 * g0.colW * zoom * i) / 10, grab.y + (10 * zoom * i) / 10);
+        await e.mouse.up();
+        await sleep(500);
+        const g1 = await ganttInfo();
+        const moved = g1.items.find((i) => i.id === bars0[0].id);
+        await e.keyboard.press("Control+z");
+        await sleep(500);
+        const g2 = await ganttInfo();
+        const undone = g2.items.find((i) => i.id === bars0[0].id);
+        check(
+          moved.dates.s === "2027-02-01" && moved.dates.e === "2027-03-31" && Math.abs(moved.x - (g0.x0 + g0.colW)) < 0.5 && Math.abs(moved.y - bars0[0].y) < 0.5 &&
+            undone.dates.s === "2027-01-01" && Math.abs(undone.x - bars0[0].x) < 0.5,
+          "Zeitplan: gezogener Balken rastet um ganze Monate ein (Dauer und Zeile bleiben), Strg+Z stellt ihn zurück",
+          JSON.stringify({ moved: moved.dates, dx: moved.x - g0.x0, undone: undone.dates }),
+        );
+        // Strg+D: Kopie landet in der nächsten freien Zeile
+        await e.evaluate((id) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [id]: true }, selectedGroupIds: {}, editingGroupId: null } }), bars0[0].id);
+        await sleep(200);
+        await e.keyboard.press("Control+d");
+        await sleep(600);
+        const g3 = await ganttInfo();
+        const copy = g3.items.find((i) => !g2.items.some((o) => o.id === i.id));
+        // Rechteck in Zeile 4 zeichnen (Formen → Rechteck) → wird Balken (Kanten auf Monatsgrenzen)
+        await blank();
+        await e.locator(".toolbar").getByRole("button", { name: "Formen" }).click();
+        await e.getByRole("menuitem", { name: "Rechteck", exact: true }).click();
+        const from = await sceneToClient(e, g3.x0 + 2.3 * g3.colW, g3.laneY[3] + 12);
+        await e.mouse.move(from.x, from.y);
+        await e.mouse.down();
+        for (let i = 1; i <= 8; i++) await e.mouse.move(from.x + (1.5 * g3.colW * zoom * i) / 8, from.y + (24 * zoom * i) / 8);
+        await e.mouse.up();
+        await sleep(600);
+        await e.screenshot({ path: `${SHOTS}/04h-zeitplan.png` });
+        const g4 = await ganttInfo();
+        const drawn = g4.items.find((i) => !g3.items.some((o) => o.id === i.id));
+        check(
+          !!copy && copy.lane === 2 && copy.dates.s === "2027-01-01" && copy.dates.e === "2027-02-28" && !!drawn && drawn.type === "rectangle" && drawn.lane === 3 && drawn.dates.s === "2027-03-01" && drawn.dates.e === "2027-04-30",
+          "Zeitplan: Strg+D legt die Kopie in die nächste freie Zeile, ein gezeichnetes Rechteck wird zum eingerasteten Balken",
+          JSON.stringify({ copy: copy && { lane: copy.lane, dates: copy.dates }, drawn: drawn && { lane: drawn.lane, dates: drawn.dates, type: drawn.type } }),
+        );
+        // Zeile unten anhängen: Fußzeile rückt nach, Linien wachsen mit
+        await e.evaluate((fid) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [fid]: true }, selectedGroupIds: {}, editingGroupId: null } }), g4.id);
+        await sleep(400);
+        await e.getByRole("button", { name: "Bahn unten anhängen" }).click();
+        await sleep(400);
+        const g5 = await ganttInfo();
+        check(g5.lanes === 5 && g5.footY === g4.footY + 56 && g5.linesToFoot, "Zeitplan: Zeile per + anhängen – Fußzeile rückt nach, Spaltenlinien wachsen mit", JSON.stringify({ lanes: g5.lanes, foot: [g4.footY, g5.footY] }));
+        // Zeitachse ändern über die Kontextleiste: Kalenderwochen – Termine bleiben, Strg+Z zurück zu Monaten
+        await e.locator(".selection-bar").getByRole("button", { name: /Zeitachse/ }).click();
+        await e.waitForSelector(".gantt-dialog", { timeout: 5000 });
+        const title = await e.locator(".modal h2").innerText();
+        await e.locator(".gantt-dialog").getByRole("button", { name: "Kalenderwochen", exact: true }).click();
+        await e.getByRole("button", { name: "Übernehmen" }).click();
+        await sleep(900);
+        const g6 = await ganttInfo();
+        const datesKept = g5.items.every((i) => {
+          const now = g6.items.find((o) => o.id === i.id);
+          return now && JSON.stringify(now.dates) === JSON.stringify(i.dates);
+        });
+        const first = g6.items.find((i) => i.id === bars0[0].id);
+        // 1.1.2027 ist ein Freitag: Woche ab Montag 28.12.2026 (KW 53), der Balken beginnt bei 4/7 der ersten Spalte
+        await e.keyboard.press("Control+z");
+        await sleep(600);
+        const g7 = await ganttInfo();
+        check(
+          title === "Zeitachse ändern" && g6.meta.scale === "week" && g6.meta.from === "2026-12-28" && g6.meta.n === 27 && g6.unitTexts[0] === "KW 53\n28.12." && datesKept && g6.lanes === 5 &&
+            Math.abs(first.x - (g6.x0 + (4 / 7) * g6.colW)) < 0.5 && g7.meta.scale === "month" && g7.unitTexts.length === 6 && g7.lanes === 5,
+          "Zeitplan: Zeitachse auf Kalenderwochen ändern (Termine bleiben, ISO-KW am Jahreswechsel), Strg+Z zurück zu Monaten",
+          JSON.stringify({ title, meta: g6.meta, first: g6.unitTexts[0], datesKept, back: g7.meta.scale }),
+        );
+        // Neuer Zeitplan: Dialog merkt sich die Darstellung; Tage ab Montag dieser Woche mit Wochenenden und roter Linie heute
+        await blank();
+        await freeSpot();
+        await e.locator(".toolbar").getByRole("button", { name: "Lean-Werkzeuge" }).click();
+        await e.getByRole("menuitem", { name: /Zeitplan/ }).click();
+        await e.waitForSelector(".gantt-dialog", { timeout: 5000 });
+        const remembered = await e.locator(".gantt-dialog").getByRole("button", { name: "Monate", exact: true }).getAttribute("aria-pressed");
+        await e.locator(".gantt-dialog").getByRole("button", { name: "Tage", exact: true }).click();
+        const dayFacts = await e.locator(".gantt-facts").innerText();
+        await e.getByRole("button", { name: "Einfügen" }).click();
+        await sleep(900);
+        const g8 = await ganttInfo();
+        const todayIso = await e.evaluate(() => {
+          const d = new Date();
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        });
+        check(
+          remembered === "true" && /28 Tage/.test(dayFacts) && g8.meta.scale === "day" && g8.meta.n === 28 && g8.shades === 4 && g8.lanes === 4 && g8.today.opacity === 100 && g8.today.gd === todayIso && g8.today.inside,
+          "Zeitplan: Darstellung gemerkt; Tage (4 Wochen ab Montag) mit grauen Wochenenden und roter Linie bei heute",
+          JSON.stringify({ remembered, dayFacts, meta: g8.meta, shades: g8.shades, today: g8.today, todayIso }),
+        );
+        // Strg+D auf dem Rahmen: die Kopie ist ein eigener Zeitplan (Teile bleiben in der Kopie, Original unverändert)
+        const ownCount = (fid) => e.evaluate((id) => window.__tb.api.getSceneElements().filter((x) => x.customData && x.customData.tpl === id).length, fid);
+        const partsBefore = await ownCount(g8.id);
+        await e.evaluate((fid) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [fid]: true }, selectedGroupIds: {}, editingGroupId: null } }), g8.id);
+        await sleep(300);
+        await e.keyboard.press("Control+d");
+        await sleep(900);
+        const dup = await e.evaluate((orig) => {
+          const api = window.__tb.api;
+          const all = api.getSceneElements();
+          const copy = all.find((x) => x.type === "frame" && x.id !== orig && x.customData && x.customData.kind === "gantt" && api.getAppState().selectedElementIds[x.id]);
+          if (!copy) return null;
+          const parts = all.filter((x) => x.customData && x.customData.tpl === copy.id);
+          const area = parts.find((x) => x.customData.ga === "area");
+          return { parts: parts.length, inFrame: parts.every((x) => x.frameId === copy.id), areaOffset: area ? Math.round(area.x - copy.x) : null };
+        }, g8.id);
+        const partsAfter = await ownCount(g8.id);
+        check(
+          !!dup && dup.parts === partsBefore && dup.inFrame && dup.areaOffset === 300 && partsAfter === partsBefore,
+          "Lean-Vorlage per Strg+D kopieren: Kopie behält ihre Teile, Original bleibt unverändert (hier Zeitplan)",
+          JSON.stringify({ partsBefore, partsAfter, dup }),
+        );
+      }
       const dmId = await insertLeanVia("DMAIC");
       const dm = await leanInfo(dmId);
       const chevrons = await e.evaluate((fid) => window.__tb.api.getSceneElements().filter((x) => x.frameId === fid && x.type === "line" && x.locked && x.backgroundColor !== "transparent").length, dmId);

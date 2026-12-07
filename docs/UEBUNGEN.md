@@ -85,6 +85,10 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 **12. Spalten zum Einfügen in einer eigenen Vorlage** – wie Process Mapping und SIPOC.
 > Prompt: „Erkläre mir anhand von client/src/tools/grid.ts und client/src/tools/lean/sipoc.ts, welche Kennzeichen (g: 'col', g: 'num', ph) eine Vorlage braucht, damit + / − für Spalten funktionieren, und warum die Hinweistexte in SIPOC beim Einfügen nicht kopiert werden. Dann die Turtle-Vorlage aus Übung 10 so kennzeichnen und eine Prüfung in tests/unit/grid.test.ts ergänzen.“
 
+**13. Feiertage im Zeitplan grau** – in der Darstellung „Tage“ sollen feste Feiertage (1.1., 1.5., 3.10., 25.12., 26.12.) wie Wochenenden getönt sein.
+> Prompt: „In client/src/tools/lean/gantt.ts markiert buildAxis die Wochenenden (weekend). Ergänze die festen bundesweiten Feiertage so, dass sie genauso grau erscheinen, und eine Prüfung in tests/unit/gantt.test.ts (z. B. 3.10.2027). Erst erklären, dann bauen.“
+> Lernziel: Datumslogik als reine Funktion ändern und mit einem Einzeltest absichern; warum rechnet der Zeitplan mit Tageszahlen statt mit `Date`-Objekten (Zeitzonen, Sommerzeit)?
+
 Das Repository enthält den Skill **apple-design** (`.claude/skills/`). Copilot nutzt ihn automatisch, wenn es um Animationen, Gesten oder Bedienung geht – du kannst ihn auch direkt ansprechen: „Nutze den Skill apple-design und prüfe die Reaktions-Popups.“
 
 ## Tipps

@@ -1,10 +1,15 @@
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect } from "react";
 
 import { leanSync, newLeanMemory } from "../tools/lean";
+import { ganttSync, todayDay } from "../tools/lean/gantt";
 
-/** Hält die gesperrten Teile von Lean-Vorlagen an ihrem Rahmen (Verschieben, Löschen, Rückgängig). */
+/**
+ * Hält die gesperrten Teile von Lean-Vorlagen an ihrem Rahmen (Verschieben, Löschen, Rückgängig) und lässt
+ * Balken und Meilensteine in Zeitplänen einrasten, sobald niemand mehr zieht.
+ */
 export function useLeanFrames(api: ExcalidrawImperativeAPI | null, editable: boolean) {
   useEffect(() => {
     if (!api || !editable) return;
@@ -18,11 +23,21 @@ export function useLeanFrames(api: ExcalidrawImperativeAPI | null, editable: boo
       const resizing = new Set(state.isResizing ? Object.keys(state.selectedElementIds) : []);
       const busy = Boolean(state.selectedElementsAreBeingDragged || state.isResizing || state.isRotating || state.newElement || state.editingTextElement);
       const { elements: fixes, scaled } = leanSync(all, mem, resizing, { busy });
-      if (!fixes.length) return;
-      const map = new Map(fixes.map((el) => [el.id, el]));
+      let view: readonly ExcalidrawElement[] = all;
+      if (fixes.length) {
+        const map = new Map(fixes.map((el) => [el.id, el]));
+        view = all.map((el) => map.get(el.id) ?? el);
+      }
+      // Zeitpläne erst nach dem Loslassen einrasten (sonst springt der Balken unter der Maus)
+      const snaps = busy ? [] : ganttSync(view, todayDay());
+      if (!fixes.length && !snaps.length) return;
+      if (snaps.length) {
+        const map = new Map(snaps.map((el) => [el.id, el]));
+        view = view.map((el) => map.get(el.id) ?? el);
+      }
       applying = true;
       try {
-        api.updateScene({ elements: all.map((el) => map.get(el.id) ?? el), captureUpdate: scaled ? CaptureUpdateAction.EVENTUALLY : CaptureUpdateAction.NEVER });
+        api.updateScene({ elements: view as ExcalidrawElement[], captureUpdate: scaled ? CaptureUpdateAction.EVENTUALLY : CaptureUpdateAction.NEVER });
       } finally {
         applying = false;
       }

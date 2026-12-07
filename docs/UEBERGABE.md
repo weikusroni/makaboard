@@ -22,7 +22,8 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
 6. Test: zwei Personen – Board anlegen und über „Teilen“ freigeben (auch per Benutzername), Post-it, Tabelle, Reaktion, Datei hochladen,
    PDF öffnen, YouTube-Link, Power-BI-Bericht, Flussdiagramm mit verbundenen Formen, Textformat (fett/kursiv/unterstrichen),
    Problemlösungsstory, Kata-Storyboard, DMAIC, Makigami, Process Mapping, SIPOC, OSI-Referenzmodell und Data Lakehouse
-   (Lean-Werkzeuge) einfügen, bekleben, am Rahmen verschieben und größer ziehen, Spalte/Bahn per + / − einfügen und entfernen; Pfeil ins Leere ziehen (Formauswahl), Linie rechtwinklig/gepunktet stellen,
+   (Lean-Werkzeuge) einfügen, bekleben, am Rahmen verschieben und größer ziehen, Spalte/Bahn per + / − einfügen und entfernen;
+   Zeitplan (Gantt) in Kalenderwochen einfügen, einen Balken ziehen (rastet ein) und über „Zeitachse“ auf Monate umschalten; Pfeil ins Leere ziehen (Formauswahl), Linie rechtwinklig/gepunktet stellen,
    „Alles“ neben dem Zoom, Wertstrom-Gerüst klein/mittel/groß, Laserpointer (K), Suche (Strg+F), drei Post-its ausrichten und verteilen, über „Stil“ halb durchsichtig und mit runden Ecken stellen (Strg+Z), Post-it mit Datum/Kürzel anlegen (Schalter im Post-it-Menü) und über ⋯ nach hinten legen, Strg+P: Rahmen als PDF speichern und das ganze Board als Poster aus mehreren A4-Seiten drucken, Baustein in die Bibliothek legen und
    nach Neuladen in einem anderen Board wiederfinden.
 

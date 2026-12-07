@@ -10,6 +10,7 @@ import {
   IconArrangeRight,
   IconArrangeTop,
   IconArrangeVCenter,
+  IconCalendar,
   IconDistributeH,
   IconDistributeV,
   IconChild,
@@ -44,6 +45,7 @@ import { isPostit, POSTIT_COLORS, recolorPostits } from "../tools/postit";
 import { isTableCell, tableCommand, tableIdOf, tableSelection } from "../tools/table";
 import { opacitySnapshot, setOpacity, setRoundness, styleState } from "../tools/style";
 import { isHighlight } from "../tools/textstyle";
+import { isGanttFrame } from "../tools/lean/gantt";
 import { cardData, type CardData } from "./insert";
 import { canReact, myReactions, ReactionPicker } from "./Overlays";
 import { focusBoard } from "./focus";
@@ -474,10 +476,13 @@ export function SelectionBar({
   meId,
   onReact,
   onPrintFrame,
+  onGanttAxis,
 }: {
   api: ExcalidrawImperativeAPI | null;
   /** Drucken / PDF für einen Rahmen öffnen */
   onPrintFrame?: (frameId: string) => void;
+  /** Zeitachse eines Zeitplans (Gantt) ändern */
+  onGanttAxis?: (frameId: string) => void;
   onOpenCard: (data: CardData, download?: boolean) => void;
   meId: string;
   onReact: (elementId: string, emoji: string) => void;
@@ -546,6 +551,11 @@ export function SelectionBar({
         {bar.ids.length === 1 && (
           <>
             <span className="bar-sep" />
+            {isGanttFrame(element) && (
+              <BarButton onClick={() => onGanttAxis?.(bar.ids[0]!)} title="Darstellung (Tage, Kalenderwochen, Monate, Quartale) und Zeitraum ändern – Termine bleiben">
+                <IconCalendar size={16} /> Zeitachse
+              </BarButton>
+            )}
             <BarButton onClick={() => onPrintFrame?.(bar.ids[0]!)} title="Rahmen drucken oder als PDF speichern (gestochen scharf)">
               <IconDownload size={16} /> PDF / Drucken
             </BarButton>

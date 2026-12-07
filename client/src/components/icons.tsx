@@ -384,3 +384,10 @@ export const IconCornerSharp = (p: P) => (
     <path d="M5 19V5h14" />
   </Icon>
 );
+
+export const IconCalendar = (p: P) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h4M10 17h6" />
+  </Icon>
+);

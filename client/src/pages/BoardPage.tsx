@@ -32,7 +32,10 @@ import { insertFlowShape } from "../tools/flow";
 import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/postit";
 import { insertTable, isTableCell, parseTsv, tableIdOf, tableLines, tableSelection } from "../tools/table";
 import { insertVsmSymbol, insertVsmTemplate } from "../tools/vsm";
-import { insertLean } from "../tools/lean";
+import { insertLean, retimeGantt } from "../tools/lean";
+import { isGanttFrame, outsideCount, type GanttMeta } from "../tools/lean/gantt";
+import { GanttDialog } from "../board/GanttDialog";
+import { focusBoard } from "../board/focus";
 import { connectElements } from "../tools/connectors";
 import { useLeanFrames } from "../board/useLeanFrames";
 import { GridHandles } from "../board/GridHandles";
@@ -72,6 +75,7 @@ type Dialog =
   | { kind: "members" }
   | { kind: "viewer"; file: FileCardData }
   | { kind: "print"; frameId?: string }
+  | { kind: "gantt"; frameId?: string }
   | null;
 
 /** Rechts oben: Teilen. Die Avatare der anderen zeigt Excalidraw selbst daneben (Klick = Ansicht folgen). */
@@ -357,7 +361,14 @@ export default function BoardPage() {
           </span>
         </div>
 
-        <SelectionBar api={editable ? excalidraw : null} onOpenCard={openCard} meId={me.id} onReact={collab.react} onPrintFrame={(frameId) => setDialog({ kind: "print", frameId })} />
+        <SelectionBar
+          api={editable ? excalidraw : null}
+          onOpenCard={openCard}
+          meId={me.id}
+          onReact={collab.react}
+          onPrintFrame={(frameId) => setDialog({ kind: "print", frameId })}
+          onGanttAxis={(frameId) => setDialog({ kind: "gantt", frameId })}
+        />
 
         {editable && empty && (
           <div className="empty-board">
@@ -395,7 +406,7 @@ export default function BoardPage() {
               if (!excalidraw) return;
               void (typeof kind === "object" ? insertVsmTemplate(excalidraw, kind.template) : insertVsmSymbol(excalidraw, kind));
             }}
-            onLean={(kind) => void insertLean(excalidraw, kind)}
+            onLean={(kind) => (kind === "gantt" ? setDialog({ kind: "gantt" }) : void insertLean(excalidraw, kind))}
           />
         )}
         {!editable && excalidraw && <ViewerToolbar api={excalidraw} />}
@@ -468,6 +479,28 @@ export default function BoardPage() {
         <LinkDialog onClose={() => setDialog(null)} onInsert={(url, title) => insertLink(excalidraw, url, title)} />
       )}
       {dialog?.kind === "print" && excalidraw && <PrintDialog api={excalidraw} boardName={name} frameId={dialog.frameId} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "gantt" && excalidraw && (() => {
+        const frameId = dialog.frameId;
+        const frame = frameId ? excalidraw.getSceneElements().find((el) => el.id === frameId) : undefined;
+        const meta = frame && isGanttFrame(frame) ? ((frame.customData as { gantt: GanttMeta }).gantt) : null;
+        if (frameId && !meta) return null;
+        const close = () => {
+          setDialog(null);
+          focusBoard();
+        };
+        return (
+          <GanttDialog
+            initial={meta ? { scale: meta.scale, from: meta.from, to: meta.to } : undefined}
+            outside={frameId ? (opts) => outsideCount(excalidraw.getSceneElements(), frameId, opts) : undefined}
+            onClose={close}
+            onSubmit={(opts) => {
+              close();
+              if (frameId) void retimeGantt(excalidraw, frameId, opts);
+              else void insertLean(excalidraw, "gantt", undefined, { gantt: opts });
+            }}
+          />
+        );
+      })()}
       {dialog?.kind === "viewer" && <AttachmentViewer file={dialog.file} boardId={boardId} onClose={() => setDialog(null)} />}
       {dialog?.kind === "share" && (
         <ShareDialog

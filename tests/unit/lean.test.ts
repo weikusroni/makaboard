@@ -14,6 +14,26 @@ function apply(scene: El[], changed: El[]): El[] {
 }
 const edit = (scene: El[], id: string, p: Partial<El>) => scene.map((e) => (e.id === id ? ({ ...e, ...p } as El) : e));
 
+/** Wie Excalidraws Strg+D: Rahmen samt Inhalt mit neuen Ids, versetzt – customData bleibt (tpl zeigt aufs Original). */
+function duplicateFrame(scene: El[], frameId: string, dx: number, dy: number): El[] {
+  const k = (id: string) => `${id}-k`;
+  return scene
+    .filter((e) => !e.isDeleted && (e.id === frameId || e.frameId === frameId))
+    .map((e) => {
+      const t = e as El & { containerId?: string | null };
+      return {
+        ...e,
+        id: k(e.id),
+        x: e.x + dx,
+        y: e.y + dy,
+        frameId: e.frameId ? k(e.frameId) : null,
+        groupIds: e.groupIds.map(k),
+        boundElements: e.boundElements ? e.boundElements.map((b) => ({ ...b, id: k(b.id) })) : null,
+        ...(t.containerId ? { containerId: k(t.containerId) } : {}),
+      } as El;
+    });
+}
+
 function setup() {
   const { elements, frameId } = buildLean("kata", 0, 0);
   const mem = newLeanMemory();
@@ -164,6 +184,25 @@ describe("Lean-Rahmen: Inhalte, Kästchen, Tabellen", () => {
     const after = cellsOf(s, fid);
     expect(after.length).toBe(cells.length + extra.length);
     expect(bottom(after)).toBeLessThanOrEqual(frame.y + (slot[1]! + slot[3]!) * frame.height + 1);
+  });
+
+  it("Kopie eines Vorlagen-Rahmens (Strg+D) behält ihre Teile – das Original bleibt unverändert", () => {
+    const { elements, frameId } = buildLean("sipoc", 0, 0);
+    const mem = newLeanMemory();
+    const scene = apply(elements, leanSync(elements, mem).elements);
+    const copies = duplicateFrame(scene, frameId!, 60, 40);
+    const next = [...scene, ...copies];
+    const after = apply(next, leanSync(next, mem).elements);
+    const copyId = `${frameId}-k`;
+    for (const c of copies) {
+      if (c.id === copyId) continue;
+      const now = after.find((e) => e.id === c.id)!;
+      expect(data(now).tpl, c.type).toBe(copyId);
+      expect(now.frameId).toBe(copyId);
+      expect([now.x, now.y]).toEqual([c.x, c.y]);
+    }
+    for (const e of scene) expect(after.find((x) => x.id === e.id)).toEqual(e);
+    expect(leanSync(after, mem).elements).toEqual([]);
   });
 
   it("Abgleich ist stabil: zweiter Durchlauf ändert nichts", () => {

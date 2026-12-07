@@ -2,10 +2,11 @@ import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData, DataURL, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { buildConnector, linkEnds } from "./connectors";
+import { buildConnector, linkEnds, withRoutes } from "./connectors";
 import { boardFontsReady } from "./fonts";
 import { lakehouse, osi } from "./lean/architecture";
 import { ACCENT, ACCENT_SOFT, BOLD, Builder, CARD, CAUSE, FIELD, HEAD, header, INK, LINE, MUTED, PROBLEM, type Layout, type TemplateFile } from "./lean/builder";
+import { defaultRange, ganttGeoOf, ganttLayout, ganttPlan, replaceAxis, todayDay, type GanttGeo, type GanttOptions } from "./lean/gantt";
 import { processMap } from "./lean/processmap";
 import { sipoc } from "./lean/sipoc";
 import { randomId, viewportCenter } from "./scene";
@@ -22,7 +23,21 @@ import { buildTable, layoutTable } from "./table";
 
 type El = ExcalidrawElement;
 
-export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "dmaic" | "makigami" | "processmap" | "sipoc" | "osi" | "osi-beispiel" | "lakehouse" | "n5w" | "ishikawa";
+export type LeanKind = "pls-n5w" | "pls-ishikawa" | "kata" | "dmaic" | "makigami" | "processmap" | "sipoc" | "gantt" | "osi" | "osi-beispiel" | "lakehouse" | "n5w" | "ishikawa";
+
+/** Einstellungen für Vorlagen mit Auswahl (Zeitplan: Darstellung, Zeitraum, Zeilen). */
+export interface LeanOptions {
+  gantt?: GanttOptions;
+  /** Neuaufbau einer bestehenden Vorlage: deren Geometrie */
+  geo?: GanttGeo;
+  /** heute (Tageszahl) – für Tests fest vorgebbar */
+  today?: number;
+}
+
+/** Zeitplan, wenn nichts gewählt ist: 13 Kalenderwochen ab dieser Woche, 6 Zeilen. */
+export function defaultGanttOptions(today = todayDay()): GanttOptions {
+  return { scale: "week", ...defaultRange("week", today), rows: 6 };
+}
 
 export type LeanGroup = "lean" | "it" | "single";
 
@@ -34,6 +49,7 @@ export const LEAN_ITEMS: { kind: LeanKind; label: string; hint: string; group: L
   { kind: "processmap", label: "Process Mapping", hint: "Abteilungen × Schritte, Ausführungs- und Durchlaufzeit", group: "lean" },
   { kind: "sipoc", label: "SIPOC", hint: "Lieferant, Eingabe, Prozess, Ergebnis, Kunde – Spalten +/−", group: "lean" },
   { kind: "makigami", label: "Makigami", hint: "Schwimmbahnen je Stelle, Zeiten, Probleme, Ideen", group: "lean" },
+  { kind: "gantt", label: "Zeitplan (Gantt)", hint: "Aufgaben als Balken über Tage, KW, Monate oder Quartale", group: "lean" },
   { kind: "osi", label: "OSI-Referenzmodell", hint: "7 Schichten, Spalten für eure Systeme", group: "it" },
   { kind: "osi-beispiel", label: "OSI-Beispiel: Web-App mit Datenbank", hint: "ausgefüllt mit Flussdiagramm-Formen", group: "it" },
   { kind: "lakehouse", label: "Data Lakehouse", hint: "Referenzmodell mit Bronze, Silber, Gold – Beispiel", group: "it" },
@@ -406,8 +422,12 @@ function single(kind: "n5w" | "ishikawa"): Layout {
   };
 }
 
-function layoutOf(kind: LeanKind): Layout {
+function layoutOf(kind: LeanKind, opts: LeanOptions = {}): Layout {
   switch (kind) {
+    case "gantt": {
+      const today = opts.today ?? todayDay();
+      return ganttLayout(opts.gantt ?? defaultGanttOptions(today), today, opts.geo);
+    }
     case "pls-n5w":
       return pls("n5w");
     case "pls-ishikawa":
@@ -434,8 +454,14 @@ function layoutOf(kind: LeanKind): Layout {
 }
 
 /** Fertige Elemente einer Vorlage (ohne Einfügen). */
-export function buildLean(kind: LeanKind, x: number, y: number, existing: readonly El[] = []): { elements: El[]; frameId: string | null; files: TemplateFile[] } {
-  const layout = layoutOf(kind);
+export function buildLean(
+  kind: LeanKind,
+  x: number,
+  y: number,
+  existing: readonly El[] = [],
+  opts: LeanOptions = {},
+): { elements: El[]; frameId: string | null; files: TemplateFile[] } {
+  const layout = layoutOf(kind, opts);
   const b = new Builder();
   const extra = layout.build(b, x, y);
   const framed = kind !== "n5w" && kind !== "ishikawa";
@@ -518,25 +544,32 @@ export function buildLean(kind: LeanKind, x: number, y: number, existing: readon
       regenerateIds: false,
     });
     // Excalidraw setzt Rahmen ohne Kinder bei x/y = 0 um 10 px versetzt – Lage und Größe fest vorgeben
-    elements.push({ ...frame!, x, y, width: layout.width, height: layout.height, customData: { tb: "lean", kind, role: "frame", size: [layout.width, layout.height], ...(layout.grid ? { grid: layout.grid } : {}) } } as El);
+    elements.push({
+      ...frame!,
+      x,
+      y,
+      width: layout.width,
+      height: layout.height,
+      customData: { tb: "lean", kind, role: "frame", size: [layout.width, layout.height], ...(layout.grid ? { grid: layout.grid } : {}), ...(layout.meta ?? {}) },
+    } as El);
   }
   return { elements, frameId, files: [...b.files.values()] };
 }
 
 /** Vorlage in der Bildmitte (oder an einem Punkt) einfügen, auswählen und ganz zeigen. */
-export async function insertLean(api: ExcalidrawImperativeAPI, kind: LeanKind, at?: { x: number; y: number }) {
+export async function insertLean(api: ExcalidrawImperativeAPI, kind: LeanKind, at?: { x: number; y: number }, opts: LeanOptions = {}) {
   await boardFontsReady();
   try {
     await document.fonts.load('20px "MbNunitoB"', "Problemlösung");
   } catch {
     // ohne fette Schrift wird mit der normalen gemessen
   }
-  const layout = layoutOf(kind);
+  const layout = layoutOf(kind, opts);
   const c = at ?? viewportCenter(api);
   const x = Math.round(c.x - layout.width / 2);
   const y = Math.round(c.y - layout.height / 2);
   const current = api.getSceneElementsIncludingDeleted();
-  const { elements, frameId, files } = buildLean(kind, x, y, current);
+  const { elements, frameId, files } = buildLean(kind, x, y, current, opts);
   if (files.length) api.addFiles(files.map((f) => ({ ...f, dataURL: f.dataURL as DataURL, created: Date.now() }) as BinaryFileData));
   const select = frameId ? [frameId] : elements.filter((el) => !el.locked && el.type !== "text").map((el) => el.id);
   api.updateScene({
@@ -546,6 +579,28 @@ export async function insertLean(api: ExcalidrawImperativeAPI, kind: LeanKind, a
   });
   const frame = frameId ? elements.find((el) => el.id === frameId) : null;
   api.scrollToContent(frame ?? elements, { fitToViewport: true, viewportZoomFactor: 0.8, animate: true, duration: 300 });
+}
+
+/**
+ * Zeitachse eines Zeitplans ändern (Darstellung, Zeitraum): neu gebaut mit den Zeilen der Vorlage; Balken und
+ * Meilensteine behalten ihre Termine. Ergebnis: alle Elemente (oder null, wenn es kein Zeitplan ist).
+ */
+export function retimeElements(all: readonly El[], frameId: string, gantt: Omit<GanttOptions, "rows">, today = todayDay()): El[] | null {
+  const geo = ganttGeoOf(all, frameId);
+  const frame = all.find((el) => el.id === frameId);
+  if (!geo || !frame) return null;
+  const opts: GanttOptions = { ...gantt, rows: geo.lanes.length };
+  const { elements } = buildLean("gantt", frame.x, frame.y, [], { gantt: opts, geo, today });
+  return replaceAxis(all, frameId, elements, ganttPlan(opts, today).meta);
+}
+
+/** Zeitachse ändern – ein Rückgängig-Schritt. */
+export async function retimeGantt(api: ExcalidrawImperativeAPI, frameId: string, gantt: Omit<GanttOptions, "rows">): Promise<boolean> {
+  await boardFontsReady();
+  const next = retimeElements(api.getSceneElementsIncludingDeleted(), frameId, gantt);
+  if (!next) return false;
+  api.updateScene({ elements: withRoutes(next), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+  return true;
 }
 
 /** Was der Abgleich vom letzten Aufruf weiß (pro Bearbeiter, nur zum Erkennen von Wechseln). */
@@ -671,6 +726,31 @@ export function leanSync(
   const patches = new Map<string, Record<string, unknown>>();
   const patch = (el: El, p: Record<string, unknown>) => patches.set(el.id, { ...(patches.get(el.id) ?? {}), ...p });
   let scaled = false;
+
+  // Kopie eines Vorlagen-Rahmens (Strg+D, Kopieren/Einfügen): Excalidraw ordnet die kopierten Teile dem neuen Rahmen zu,
+  // ihr tpl zeigt aber noch aufs Original – ohne Umschreiben holt der Abgleich sie dorthin zurück (doppelt im Original).
+  // Erkennbar daran, dass der neue Rahmen noch kein eigenes Teil hat.
+  const owned = new Set<string>();
+  for (const el of all) {
+    const t = dataOf(el).tpl;
+    if (t && !el.isDeleted && el.frameId === t) owned.add(t);
+  }
+  const copied = new Map<string, string>(); // Element → neuer Rahmen
+  for (const el of all) {
+    const t = dataOf(el).tpl;
+    const f = el.frameId;
+    if (el.isDeleted || !t || !f || f === t || owned.has(f) || !frames.get(f) || frames.get(f)!.isDeleted) continue;
+    copied.set(el.id, f);
+  }
+  // Beschriftungen gehen mit ihrem Container (auch wenn Excalidraw ihnen keinen Rahmen gegeben hat)
+  for (const el of all) {
+    const to = el.type === "text" && el.containerId ? copied.get(el.containerId) : undefined;
+    if (to && !el.isDeleted && dataOf(el).tpl && !copied.has(el.id)) copied.set(el.id, to);
+  }
+  for (const el of all) {
+    const to = copied.get(el.id);
+    if (to) patch(el, { customData: { ...dataOf(el), tpl: to }, ...(el.frameId !== to ? { frameId: to } : {}) });
+  }
 
   // Was ganz im Rahmen liegt, gehört dazu – auch wenn es per Knopf, Einfügen oder Tippen entstand
   // (Excalidraw ordnet nur beim Ziehen zu). Sonst bleibt es beim Verschieben/Vergrößern stehen.

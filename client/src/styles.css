@@ -3435,6 +3435,48 @@ table.members select {
   justify-content: flex-end;
   gap: 8px;
 }
+/* ---------- Zeitplan (Gantt) ---------- */
+.gantt-dialog {
+  display: grid;
+  gap: 18px;
+}
+.gantt-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 12px;
+}
+.gantt-range input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 15px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.gantt-range input:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(47, 73, 209, 0.16);
+}
+.gantt-rows {
+  margin-top: 0;
+}
+.gantt-rows-value {
+  min-width: 76px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.gantt-facts {
+  /* Platz für drei Zeilen: der Dialog springt nicht, wenn ein Hinweis dazukommt */
+  min-height: 86px;
+  align-content: start;
+}
+.gantt-facts span {
+  font-variant-numeric: tabular-nums;
+}
 .region-picker {
   position: fixed;
   inset: 0;

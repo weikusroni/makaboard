@@ -232,10 +232,42 @@ export class Builder {
     );
   }
 
-  line(x: number, y: number, dx: number, dy: number, width = 2, opts: { color?: string; dashed?: boolean; data?: Data } = {}) {
+  line(x: number, y: number, dx: number, dy: number, width = 2, opts: { color?: string; dashed?: boolean; opacity?: number; data?: Data } = {}) {
     return this.add(
-      { type: "line", x, y, width: Math.abs(dx), height: Math.abs(dy), points: [[0, 0], [dx, dy]], strokeColor: opts.color ?? INK, strokeWidth: width, strokeStyle: opts.dashed ? "dashed" : "solid", roundness: null },
+      {
+        type: "line",
+        x,
+        y,
+        width: Math.abs(dx),
+        height: Math.abs(dy),
+        points: [[0, 0], [dx, dy]],
+        strokeColor: opts.color ?? INK,
+        strokeWidth: width,
+        strokeStyle: opts.dashed ? "dashed" : "solid",
+        roundness: null,
+        ...(opts.opacity !== undefined ? { opacity: opts.opacity } : {}),
+      },
       true,
+      opts.data,
+    );
+  }
+
+  /** Freie Form ohne Beschriftung (z. B. Balken und Meilensteine im Zeitplan): verschieben, Länge ändern, beschriften. */
+  shape(type: "rectangle" | "diamond", x: number, y: number, w: number, h: number, opts: { bg: string; stroke: string; width?: number; data?: Data }) {
+    return this.add(
+      {
+        type,
+        x,
+        y,
+        width: w,
+        height: h,
+        strokeColor: opts.stroke,
+        backgroundColor: opts.bg,
+        fillStyle: "solid",
+        strokeWidth: opts.width ?? 1,
+        roundness: { type: 3 },
+      },
+      false,
       opts.data,
     );
   }
@@ -298,6 +330,8 @@ export interface Layout {
   height: number;
   /** Raster: Spalten bzw. Bahnen lassen sich einfügen/entfernen (siehe grid.ts) */
   grid?: { cols?: boolean; lanes?: boolean };
+  /** Zusätzliche Angaben am Rahmen (customData), z. B. die Zeitachse eines Zeitplans */
+  meta?: Record<string, unknown>;
   build: (b: Builder, x: number, y: number) => El[];
 }
 
