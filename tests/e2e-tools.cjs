@@ -185,6 +185,220 @@ async function imageFrames(t, a, b) {
   check(!none || !none.imgFrame, "„Ohne“ entfernt Rahmen und Schatten", JSON.stringify(none));
 }
 
+/** Hintergrund, Timer und „Alle zu mir holen“ – live bei allen, Rechte im Server geprüft. */
+async function sessionTools(t, boardId, vera) {
+  const { SHOTS, check, sleep, sql, socketFor, a, b } = t;
+  const c = vera.page;
+  check((await a.locator(".room-tools").count()) === 1 && (await c.locator(".room-tools").count()) === 0, "Moderation (Timer, Alle holen, Hintergrund) nur für Bearbeiter, nicht für Leser");
+
+  // --- Hintergrund: Muster und Farbe für alle ---
+  await a.locator(".room-tools").getByRole("button", { name: "Hintergrund" }).click();
+  await a.locator(".room-pop").getByRole("radio", { name: /Kästchen/ }).click();
+  await a.locator(".room-pop").getByRole("radio", { name: "Hintergrund Himmel" }).click();
+  await a.keyboard.press("Escape");
+  const bgOf = (page) => page.evaluate(() => ({ bg: getComputedStyle(document.querySelector(".board-canvas")).backgroundColor, pattern: document.querySelector("canvas.paper-layer").dataset.pattern }));
+  const waitBg = (page) =>
+    page.waitForFunction(() => getComputedStyle(document.querySelector(".board-canvas")).backgroundColor === "rgb(232, 241, 251)" && document.querySelector("canvas.paper-layer").dataset.pattern === "grid", null, { timeout: 6000 }).then(() => true).catch(() => false);
+  check((await waitBg(a)) && (await waitBg(b)) && (await waitBg(c)), "Hintergrund (Kästchen, Himmel) gilt live für alle – auch für Leserin Vera", JSON.stringify([await bgOf(b), await bgOf(c)]));
+  let saved = "";
+  for (let i = 0; i < 40 && saved !== "grid,#e8f1fb"; i += 1) {
+    saved = sql(`select coalesce(app_state->'paper'->>'pattern','') || ',' || coalesce(app_state->'paper'->>'color','') from boards where id = '${boardId}'`);
+    if (saved !== "grid,#e8f1fb") await sleep(250);
+  }
+  check(saved === "grid,#e8f1fb", "Hintergrund wird mit dem Board gespeichert", saved);
+  // Leser dürfen ihn nicht ändern – auch nicht direkt über die Verbindung
+  const veraSocket = await socketFor(vera.context);
+  const refused = new Promise((resolve) => veraSocket.once("board:error", (p) => resolve(p.message)));
+  await new Promise((resolve) => veraSocket.emit("board:join", { boardId }, resolve));
+  veraSocket.emit("board:settings", { boardId, paper: { pattern: "plain", color: "#000000" } });
+  const msg = await Promise.race([refused, sleep(3000).then(() => "")]);
+  await sleep(300);
+  check(/Bearbeiter/.test(msg) && (await bgOf(a)).pattern === "grid", "Server lehnt Hintergrund-Änderung eines Lesers ab", msg);
+  await a.screenshot({ path: `${SHOTS}/09d-hintergrund.png` });
+
+  // --- Timer: Markus stellt, alle sehen ihn, Anna hält an ---
+  await a.locator(".room-tools").getByRole("button", { name: "Timer" }).click();
+  await a.locator(".room-pop").getByRole("button", { name: "1 min" }).click();
+  const shows = (page, re) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector(".timer-badge")?.textContent || ""), re.source, { timeout: 6000 }).then(() => true).catch(() => false);
+  check((await shows(a, /^\D*[01]:[0-5]\d/)) && (await shows(b, /[01]:[0-5]\d/)) && (await shows(c, /[01]:[0-5]\d/)), "Timer läuft bei allen (auch beim Leser)", await c.locator(".timer-badge").textContent().catch(() => ""));
+  check((await c.locator(".timer-badge button").count()) === 0 && (await b.locator(".timer-badge button").count()) >= 2, "Leser sieht den Timer ohne Knöpfe, Bearbeiter können ihn steuern");
+  await b.locator(".timer-badge").getByRole("button", { name: "Anhalten" }).click();
+  check((await shows(a, /Pause/)) && (await shows(c, /Pause/)), "Anna hält den Timer an – alle sehen „Pause“");
+  const before = await a.locator(".timer-time").textContent();
+  await a.locator(".timer-badge").getByRole("button", { name: "+1 min" }).click();
+  check(await shows(c, /2:0\d|1:5\d/), "+1 min verlängert für alle (pausiert bei 1:00 → 2:00)", `${before} → ${await c.locator(".timer-time").textContent()}`);
+  // Ablauf mit Gong: 3 Sekunden
+  await a.locator(".room-tools").getByRole("button", { name: "Timer" }).click();
+  await a.locator(".room-pop").getByLabel("Minuten").fill("0,05");
+  await a.locator(".room-pop").getByRole("button", { name: "Starten" }).click();
+  const done = await shows(b, /Zeit ist um/);
+  const gong = await a.waitForFunction(() => document.querySelector(".timer-badge")?.dataset.gong, null, { timeout: 6000 }).then(() => true).catch(() => false);
+  check(done && gong, "Timer läuft ab: „Zeit ist um“ bei allen, Gong ertönt");
+  await a.screenshot({ path: `${SHOTS}/09e-timer.png` });
+  await a.locator(".timer-badge").getByRole("button", { name: "Timer beenden" }).click();
+  const gone = await c.waitForSelector(".timer-badge", { state: "detached", timeout: 5000 }).then(() => true).catch(() => false);
+  check(gone, "Timer beenden: verschwindet bei allen");
+  veraSocket.emit("board:timer", { boardId, action: "start", seconds: 60 });
+  await sleep(700);
+  check((await a.locator(".timer-badge").count()) === 0, "Server lehnt Timer eines Lesers ab");
+
+  // --- Alle zu mir holen ---
+  await b.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: 40000, scrollY: -30000, zoom: { value: 2 } } }));
+  await c.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: -9000, scrollY: 9000, zoom: { value: 0.5 } } }));
+  await sleep(200);
+  await a.locator(".room-tools").getByRole("button", { name: "Alle zu mir holen" }).click();
+  const centerOf = (page) =>
+    page.evaluate(() => {
+      const s = window.__tb.api.getAppState();
+      return { x: Math.round(-s.scrollX + s.width / s.zoom.value / 2), y: Math.round(-s.scrollY + s.height / s.zoom.value / 2) };
+    });
+  await sleep(600);
+  const [ma, mb, mc] = [await centerOf(a), await centerOf(b), await centerOf(c)];
+  const near = (p, q) => Math.abs(p.x - q.x) < 30 && Math.abs(p.y - q.y) < 30;
+  check(near(ma, mb) && near(ma, mc), "„Alle zu mir holen“: Anna und Vera sehen Markus' Ausschnitt", JSON.stringify({ ma, mb, mc }));
+  check(/hat alle zu sich geholt/.test((await b.locator(".toasts").textContent().catch(() => "")) || ""), "Hinweis bei den Geholten");
+  veraSocket.disconnect();
+}
+
+/** Präsentieren und Moderieren: Rahmen verbergen/einblenden (serverseitig gefiltert), Bereiche sperren. */
+async function hideAndLock(t, boardId, vera) {
+  const { APP, SHOTS, check, sleep, openBoard, socketFor, a, b } = t;
+  const c = vera.page;
+  await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {}, scrollX: -9600, scrollY: 400, zoom: { value: 1 } } }));
+  await sleep(200);
+  const common = { angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 1, opacity: 100, groupIds: [], roundness: null, seed: 5, version: 1, versionNonce: 1, isDeleted: false, updated: 1, link: null, locked: false };
+  const scene = {
+    type: "excalidraw",
+    elements: [
+      { ...common, id: "FR", type: "frame", name: "Lösung", x: 0, y: 0, width: 420, height: 260, frameId: null, boundElements: null },
+      { ...common, id: "PO", type: "rectangle", x: 60, y: 60, width: 200, height: 120, backgroundColor: "#fff3bf", frameId: "FR", boundElements: [{ type: "text", id: "PT" }] },
+      { ...common, id: "PT", type: "text", x: 80, y: 105, width: 160, height: 25, frameId: "FR", containerId: "PO", boundElements: null, text: "Geheime Lösung", originalText: "Geheime Lösung", fontSize: 20, fontFamily: 5, textAlign: "center", verticalAlign: "middle", autoResize: true, lineHeight: 1.25 },
+    ],
+    files: {},
+  };
+  await dropFile(a, "Loesung.excalidraw", JSON.stringify(scene));
+  const ids = await a
+    .waitForFunction(() => {
+      const els = window.__tb.api.getSceneElements();
+      const f = els.find((e) => e.type === "frame" && e.name === "Lösung");
+      const txt = els.find((e) => e.type === "text" && e.text === "Geheime Lösung");
+      return f && txt ? { frame: f.id, text: txt.id, box: txt.containerId } : null;
+    }, null, { timeout: 6000 })
+    .then((h) => h.jsonValue());
+  const has = (page, id) => page.evaluate((x) => window.__tb.api.getSceneElements().some((e) => e.id === x), id);
+  const waitHas = (page, id, want) =>
+    page.waitForFunction(([x, w]) => window.__tb.api.getSceneElements().some((e) => e.id === x) === w, [id, want], { timeout: 6000 }).then(() => true).catch(() => false);
+  check(await waitHas(c, ids.text, true), "Vera sieht den Rahmen „Lösung“, solange er nicht verborgen ist");
+
+  // Verbergen über die Kontextleiste des Rahmens
+  await a.evaluate((id) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [id]: true } } }), ids.frame);
+  await sleep(300);
+  await a.locator(".selection-bar").getByRole("button", { name: "Verbergen" }).click();
+  check((await waitHas(c, ids.text, false)) && !(await has(c, ids.frame)) && !(await has(c, ids.box)), "Verbergen: Rahmen samt Inhalt verschwindet bei Leserin Vera");
+  await b.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: -9600, scrollY: 400, zoom: { value: 1 } } }));
+  const badge = await b.waitForSelector(".frame-badge-pill.hidden", { timeout: 5000 }).then(() => true).catch(() => false);
+  check((await has(b, ids.text)) && badge, "Anna (Bearbeiterin) sieht den verborgenen Rahmen weiter, mit Plakette „Verborgen“");
+  // Auch nach Neuladen und direkt über die Verbindung: der Inhalt kommt bei Lesern gar nicht an
+  await openBoard(c, boardId);
+  check(!(await has(c, ids.text)), "Verborgener Rahmen bleibt nach Neuladen weg");
+  const raw = await socketFor(vera.context);
+  const joined = await new Promise((resolve) => raw.emit("board:join", { boardId }, resolve));
+  raw.disconnect();
+  const leaked = JSON.stringify(joined.elements || []).includes("Geheime Lösung");
+  check(joined.ok && !leaked, "Server schickt Lesern verborgene Inhalte nicht mit (auch nicht im Rohformat)");
+  // Board als Text (Grundlage für KI-Werkzeuge): gleiche Rechte, verborgene Rahmen nur für Moderierende
+  const outlineMarkus = await (await a.request.get(`${APP}/api/boards/${boardId}/outline`)).json();
+  const outlineVera = await (await c.request.get(`${APP}/api/boards/${boardId}/outline`)).json();
+  const onlyFrame = await (await a.request.get(`${APP}/api/boards/${boardId}/outline?ids=${ids.frame}`)).json();
+  check(
+    /## Rahmen „Lösung“/.test(outlineMarkus.markdown) && /Geheime Lösung/.test(outlineMarkus.markdown) && !/Geheime Lösung/.test(outlineVera.markdown) && /Geheime Lösung/.test(onlyFrame.markdown) && !/Prüfen/.test(onlyFrame.markdown),
+    "Board als Text: Rahmen und Post-its in Leserichtung, Auswahl möglich, Verborgenes nicht für Leser",
+    JSON.stringify({ markus: outlineMarkus.items, vera: outlineVera.items, frame: onlyFrame.items }),
+  );
+  const strangers = await t.newUser(t.browser, "eve2");
+  const denied = await strangers.page.request.get(`${APP}/api/boards/${boardId}/outline`);
+  check(denied.status() === 404, "Board als Text: ohne Zugriff kein Inhalt", String(denied.status()));
+  await strangers.context.close();
+  await b.screenshot({ path: `${SHOTS}/09f-verborgen.png` });
+
+  // Einblenden über die Plakette (Anna)
+  await b.locator(".frame-badge").getByRole("button", { name: "Rahmen für alle einblenden" }).click();
+  check(await waitHas(c, ids.text, true), "Einblenden: Vera sieht Rahmen und Inhalt live");
+
+  // Bereich sperren: Rahmen und Inhalt lassen sich nicht mehr greifen
+  await a.evaluate((id) => window.__tb.api.updateScene({ appState: { selectedElementIds: { [id]: true } } }), ids.frame);
+  await sleep(300);
+  await a.locator(".selection-bar").getByRole("button", { name: "Sperren" }).click();
+  const lockedAtAnna = await b
+    .waitForFunction(([f, box]) => {
+      const els = window.__tb.api.getSceneElements();
+      return els.find((e) => e.id === f)?.locked && els.find((e) => e.id === box)?.locked;
+    }, [ids.frame, ids.box], { timeout: 6000 })
+    .then(() => true)
+    .catch(() => false);
+  check(lockedAtAnna, "Sperren: Rahmen und Inhalt sind bei allen gesperrt");
+  const boxAt = await b.evaluate((id) => {
+    const e = window.__tb.api.getSceneElements().find((x) => x.id === id);
+    const s = window.__tb.api.getAppState();
+    return { x: (e.x + e.width / 2 + s.scrollX) * s.zoom.value + s.offsetLeft, y: (e.y + e.height / 2 + s.scrollY) * s.zoom.value + s.offsetTop };
+  }, ids.box);
+  await b.mouse.click(boxAt.x, boxAt.y);
+  await sleep(250);
+  const picked = await b.evaluate(() => Object.keys(window.__tb.api.getAppState().selectedElementIds).length);
+  check(picked === 0, "Gesperrtes Post-it lässt sich nicht mehr anklicken/verschieben", String(picked));
+  await c.evaluate(() => window.__tb.api.updateScene({ appState: { scrollX: -9600, scrollY: 400, zoom: { value: 1 } } }));
+  await sleep(300);
+  check((await c.locator(".frame-badge-pill.locked").count()) === 1 && (await c.locator(".frame-badge-pill.locked button").count()) === 0, "Leserin sieht „Gesperrt“, aber keinen Knopf zum Entsperren");
+  await a.screenshot({ path: `${SHOTS}/09g-gesperrt.png` });
+  await a.locator(".frame-badge").getByRole("button", { name: "Bereich entsperren" }).click();
+  const unlocked = await a.waitForFunction((box) => !window.__tb.api.getSceneElements().find((e) => e.id === box)?.locked, ids.box, { timeout: 5000 }).then(() => true).catch(() => false);
+  check(unlocked, "Entsperren über die Plakette gibt Rahmen und Inhalt wieder frei");
+}
+
+/** HTML-Seite hochladen: wird als abgeschottete Seite eingebettet (Sandbox ohne eigene Herkunft). */
+async function htmlEmbed(t, a, b) {
+  const { APP, SHOTS, check, sleep } = t;
+  await a.evaluate(() => window.__tb.api.updateScene({ appState: { selectedElementIds: {}, scrollX: -13000, scrollY: 600, zoom: { value: 0.8 } } }));
+  await sleep(200);
+  const page = `<!doctype html><html><head><title>Folien</title></head><body style="font:24px sans-serif"><h1>Folie 1</h1><p id="probe">?</p><script>
+    const r = [];
+    try { r.push(parent.document.title ? "parent-lesbar" : "parent-leer"); } catch (e) { r.push("parent-gesperrt"); }
+    try { r.push(document.cookie ? "cookie-lesbar" : "cookie-leer"); } catch (e) { r.push("cookie-gesperrt"); }
+    try { localStorage.setItem("x", "1"); r.push("speicher-offen"); } catch (e) { r.push("speicher-gesperrt"); }
+    document.getElementById("probe").textContent = r.join(",");
+  </script></body></html>`;
+  await dropFile(a, "Praesentation.html", page, "text/html");
+  const embed = await a
+    .waitForFunction(() => {
+      const el = window.__tb.api.getSceneElements().find((e) => e.type === "embeddable" && e.customData && e.customData.provider === "html");
+      return el ? { id: el.id, link: el.link } : null;
+    }, null, { timeout: 10000 })
+    .then((h) => h.jsonValue())
+    .catch(() => null);
+  check(Boolean(embed && /\/api\/attachments\/[0-9a-f-]{36}\?board=.*&view=1$/.test(embed.link)), "HTML-Datei wird als Seite eingebettet (keine Karte, kein Sicherheits-Fehler mehr)", embed && embed.link);
+  if (!embed) return;
+  const shown = await a.request.get(embed.link);
+  const csp = shown.headers()["content-security-policy"] || "";
+  check(
+    shown.ok() && /^sandbox /.test(csp) && !/allow-same-origin/.test(csp) && /connect-src 'none'/.test(csp) && /frame-ancestors 'self'/.test(csp) && /inline/.test(shown.headers()["content-disposition"] || ""),
+    "HTML wird abgeschottet ausgeliefert (Sandbox ohne eigene Herkunft, kein Nachladen, nur in MakaBoard einbettbar)",
+    csp,
+  );
+  const plain = await a.request.get(embed.link.replace("&view=1", ""));
+  check(/attachment/.test(plain.headers()["content-disposition"] || ""), "Ohne ?view=1 wird HTML nur heruntergeladen");
+  // Die Seite läuft, kommt aber weder an das Board noch an Sitzung oder Speicher
+  let probe = "";
+  for (let i = 0; i < 40 && !/gesperrt|lesbar|offen/.test(probe); i += 1) {
+    const frame = a.frames().find((f) => f.url().includes("/api/attachments/") && f.url().includes("view=1"));
+    probe = frame ? await frame.textContent("#probe").catch(() => "") : "";
+    if (!/gesperrt|lesbar|offen/.test(probe)) await sleep(250);
+  }
+  check(probe === "parent-gesperrt,cookie-gesperrt,speicher-gesperrt", "Eingebettete HTML-Seite: Skripte laufen, Zugriff auf Board, Cookies und Speicher gesperrt", probe);
+  await a.screenshot({ path: `${SHOTS}/09h-html.png` });
+  const atAnna = await b.waitForFunction((id) => window.__tb.api.getSceneElements().some((e) => e.id === id), embed.id, { timeout: 6000 }).then(() => true).catch(() => false);
+  check(atAnna, "Anna sieht die eingebettete Seite live");
+}
+
 module.exports = async function boardTools(t) {
   const { APP, SHOTS, check, openBoard, elementCount, waitForCount, roomId, a, b } = t;
   const created = await a.request.post(`${APP}/api/rooms/${roomId}/boards`, { data: { name: "Moderation und Werkzeuge" }, headers: { Origin: APP } });
@@ -217,5 +431,16 @@ module.exports = async function boardTools(t) {
 
   await framesBehave(t, a);
   await imageFrames(t, a, b);
+  await htmlEmbed(t, a, b);
+  // Eigene Leserin für dieses Board (Otto ist im Haupttest inzwischen Bearbeiter)
+  const vera = await t.newUser(t.browser, "vera");
+  const shared = await a.request.put(`${APP}/api/boards/${boardId}/members`, { data: { principal: "vera@example.com", role: "viewer" }, headers: { Origin: APP } });
+  check(shared.ok(), "Board für Vera (nur lesen) freigegeben", String(shared.status()));
+  await openBoard(vera.page, boardId);
+  await sessionTools(t, boardId, vera);
+  await hideAndLock(t, boardId, vera);
+  const errors = vera.page.errors.filter((e) => !/favicon/i.test(e));
+  check(errors.length === 0, "Keine Browser-Fehler bei Vera", errors.slice(0, 3).join(" | "));
+  await vera.context.close();
   return { boardId };
 };

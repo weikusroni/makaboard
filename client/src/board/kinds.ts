@@ -114,6 +114,15 @@ export function titleFromUrl(url: URL): string {
 const POWERBI_HOST = /^(app\.powerbi\.com|app\.fabric\.microsoft\.com|app\.powerbigov\.us|app\.high\.powerbigov\.us|app\.mil\.powerbigov\.us|app\.powerbi\.cn|app\.powerbi\.de)$/i;
 
 /** Ist das eine Power-BI-Adresse, die sich direkt einbetten lässt (sicheres Einbetten oder „Im Web veröffentlichen“)? */
+/**
+ * Hochgeladene HTML-Seite dieses Servers zum Einbetten (/api/attachments/<id>?…&view=1).
+ * Sie läuft abgeschottet: Der Server liefert sie mit einer Sandbox-Richtlinie ohne eigene Herkunft aus.
+ */
+export function isHtmlAttachmentUrl(link: string, origin = window.location.origin): boolean {
+  const url = parseHttpUrl(link);
+  return !!url && url.origin === origin && /^\/api\/attachments\/[0-9a-f-]{36}$/i.test(url.pathname) && url.searchParams.get("view") === "1";
+}
+
 export function isPowerBiEmbedUrl(link: string): boolean {
   const url = parseHttpUrl(link);
   return !!url && url.protocol === "https:" && POWERBI_HOST.test(url.hostname) && /^\/(reportEmbed|view)\/?$/i.test(url.pathname);

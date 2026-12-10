@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 
 import { canEdit, type Role, type UserColor } from "../api";
+import { DEFAULT_PAPER, type Paper, type SharedTimer, type TimerState, type ViewBox } from "./session";
 
 export interface Peer {
   socketId: string;
@@ -54,7 +55,9 @@ interface JoinOk {
   ok: true;
   role: Role;
   elements: OrderedExcalidrawElement[];
-  appState: { viewBackgroundColor?: string };
+  appState: { viewBackgroundColor?: string; paper?: Paper };
+  timer?: TimerState | null;
+  serverNow?: number;
   files: RemoteFile[];
   peers: Peer[];
   self: { socketId: string; color: UserColor };
@@ -82,6 +85,11 @@ export function useBoardCollab(boardId: string, excalidraw: ExcalidrawImperative
   const [notice, setNotice] = useState<Notice | null>(null);
   const [renamedTo, setRenamedTo] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [paper, setPaperState] = useState<Paper>(DEFAULT_PAPER);
+  const [timer, setTimer] = useState<SharedTimer | null>(null);
+  /** Letzte Timer-Aktion (für Hinweis/Gong) – `at` macht gleiche Aktionen unterscheidbar */
+  const [timerEvent, setTimerEvent] = useState<{ action: string; by: string; at: number } | null>(null);
+  const [summon, setSummon] = useState<{ view: ViewBox; name: string; at: number } | null>(null);
 
   const socketRef = useRef<Socket | null>(null);
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(excalidraw);
@@ -206,6 +214,8 @@ export function useBoardCollab(boardId: string, excalidraw: ExcalidrawImperative
         }
         roleRef.current = res.role;
         setRole(res.role);
+        setPaperState(res.appState?.paper ?? DEFAULT_PAPER);
+        setTimer(res.timer ? { state: res.timer, offset: (res.serverNow ?? Date.now()) - Date.now() } : null);
         collaborators.current = new Map(res.peers.map((p) => [p.socketId as SocketId, toCollaborator(p)]));
         lastPresence.current = "";
         setPeers(res.peers);
@@ -271,6 +281,22 @@ export function useBoardCollab(boardId: string, excalidraw: ExcalidrawImperative
       setNotice({ kind: "info", text: `Deine Rolle wurde geändert: ${p.role === "viewer" ? "nur lesen" : "bearbeiten"}.` });
     });
     socket.on("board:renamed", (p: { name: string }) => setRenamedTo(p.name));
+    // Verborgene Rahmen (Präsentation): Inhalt entfernen, den ich nicht (mehr) sehen darf
+    socket.on("board:drop", (p: { ids?: unknown }) => {
+      const api = apiRef.current;
+      if (!api || !loadedRef.current || !Array.isArray(p.ids) || !p.ids.length) return;
+      const ids = new Set(p.ids.filter((id): id is string => typeof id === "string"));
+      api.updateScene({ elements: api.getSceneElementsIncludingDeleted().filter((el) => !ids.has(el.id)), captureUpdate: CaptureUpdateAction.NEVER });
+      for (const id of ids) syncedVersions.current.delete(id);
+    });
+    socket.on("board:settings", (p: { paper?: Paper }) => {
+      if (p.paper) setPaperState(p.paper);
+    });
+    socket.on("board:timer", (p: { timer: TimerState | null; serverNow: number; action: string; by: string }) => {
+      setTimer(p.timer ? { state: p.timer, offset: p.serverNow - Date.now() } : null);
+      setTimerEvent({ action: p.action, by: p.by, at: Date.now() });
+    });
+    socket.on("board:summon", (p: { view: ViewBox; name: string }) => setSummon({ view: p.view, name: p.name, at: Date.now() }));
     socket.on("board:error", (p: { message: string }) => setNotice({ kind: "error", text: p.message }));
     socket.on("board:access-revoked", (p: { message: string }) => setNotice({ kind: "fatal", text: p.message }));
     socket.on("board:deleted", (p: { message: string }) => setNotice({ kind: "fatal", text: p.message }));
@@ -315,6 +341,31 @@ export function useBoardCollab(boardId: string, excalidraw: ExcalidrawImperative
     [scheduleSend, applyScene, boardId],
   );
 
+  /** Hintergrund für alle ändern (Muster, Farbe). */
+  const setPaper = useCallback(
+    (next: Paper) => {
+      setPaperState(next);
+      socketRef.current?.emit("board:settings", { boardId, paper: next });
+    },
+    [boardId],
+  );
+
+  /** Timer für alle stellen/anhalten/verlängern/beenden. */
+  const timerAction = useCallback(
+    (action: "start" | "add" | "pause" | "resume" | "stop", seconds?: number) => {
+      socketRef.current?.emit("board:timer", { boardId, action, seconds });
+    },
+    [boardId],
+  );
+
+  /** Alle anderen auf meinen Ausschnitt holen. */
+  const summonAll = useCallback(
+    (view: ViewBox) => {
+      socketRef.current?.emit("board:summon", { boardId, view });
+    },
+    [boardId],
+  );
+
   /** Emoji-Reaktion an einem Element umschalten (geht auch mit Leserechten). */
   const react = useCallback(
     (elementId: string, emoji: string) => {
@@ -344,5 +395,12 @@ export function useBoardCollab(boardId: string, excalidraw: ExcalidrawImperative
     onChange,
     onPointerUpdate,
     react,
+    paper,
+    setPaper,
+    timer,
+    timerEvent,
+    timerAction,
+    summon,
+    summonAll,
   };
 }

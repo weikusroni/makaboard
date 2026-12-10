@@ -3,7 +3,7 @@ import "@excalidraw/excalidraw/index.css";
 import { convertToExcalidrawElements, Excalidraw, FONT_FAMILY, MainMenu } from "@excalidraw/excalidraw";
 import type { ClipboardData } from "@excalidraw/excalidraw/clipboard";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api, attachmentUrl, canEdit, loginUrl, type BoardInfo } from "../api";
@@ -14,7 +14,7 @@ import { ConnectHandles } from "../board/ConnectHandles";
 import { SnapPoints, useConnectors } from "../board/Connectors";
 import { Toolbar, ViewerToolbar } from "../board/Toolbar";
 import { insertFiles, insertLink, type BoardContext, type CardData, type FileCardData, type Point, type Toast } from "../board/insert";
-import { isPowerBiEmbedUrl, parseHttpUrl, powerBiEmbed } from "../board/kinds";
+import { isHtmlAttachmentUrl, isPowerBiEmbedUrl, parseHttpUrl, powerBiEmbed } from "../board/kinds";
 import { PresenceTags, ReactionLayer } from "../board/Overlays";
 import { PaperLayer } from "../board/PaperLayer";
 import { SelectionBar } from "../board/SelectionBar";
@@ -46,6 +46,9 @@ import { SearchPanel } from "../board/SearchPanel";
 import { PrintDialog } from "../board/PrintDialog";
 import { usePostitStamps } from "../board/usePostitStamps";
 import { setStampAuthor } from "../tools/stamp";
+import { RoomTools, TimerBadge } from "../board/SessionTools";
+import { FrameBadges } from "../board/FrameBadges";
+import { fitView, isDark } from "../collab/session";
 
 const STATUS_TEXT: Record<CollabStatus, string> = {
   connecting: "Verbinde …",
@@ -63,7 +66,7 @@ const INITIAL_DATA = {
 };
 
 /** Power-BI-Berichte dürfen eingebettet werden; alles andere entscheidet Excalidraw (YouTube, Vimeo …). */
-const validateEmbeddable = (link: string) => (isPowerBiEmbedUrl(link) ? true : undefined);
+const validateEmbeddable = (link: string) => (isPowerBiEmbedUrl(link) || isHtmlAttachmentUrl(link) ? true : undefined);
 
 const UI_OPTIONS = { canvasActions: { loadScene: false, saveToActiveFile: false, changeViewBackgroundColor: false, toggleTheme: false } };
 
@@ -79,9 +82,10 @@ type Dialog =
   | null;
 
 /** Rechts oben: Teilen. Die Avatare der anderen zeigt Excalidraw selbst daneben (Klick = Ansicht folgen). */
-function TopRight({ onShare }: { onShare: () => void }) {
+function TopRight({ onShare, tools }: { onShare: () => void; tools?: ReactNode }) {
   return (
     <div className="board-topright">
+      {tools}
       <button type="button" className="btn primary small share-btn" onClick={onShare}>
         <IconShare size={17} /> Teilen
       </button>
@@ -291,15 +295,35 @@ export default function BoardPage() {
     [excalidraw],
   );
 
-  const renderTopRightUI = useCallback(() => <TopRight onShare={() => setDialog({ kind: "share" })} />, []);
+  // Moderation: alle auf meinen Ausschnitt holen
+  const summonAll = collab.summonAll;
+  const onSummon = useCallback(() => {
+    if (!excalidraw) return;
+    const s = excalidraw.getAppState();
+    summonAll({ x: -s.scrollX, y: -s.scrollY, width: s.width / s.zoom.value, height: s.height / s.zoom.value });
+  }, [excalidraw, summonAll]);
+  // Geholt werden: auf den Ausschnitt der moderierenden Person springen
+  const summoned = collab.summon;
+  useEffect(() => {
+    if (!summoned || !excalidraw) return;
+    const s = excalidraw.getAppState();
+    const next = fitView(summoned.view, s.width, s.height);
+    excalidraw.updateScene({ appState: { scrollX: next.scrollX, scrollY: next.scrollY, zoom: { value: next.zoom as never } } });
+    notify({ key: "summon", kind: "info", text: `${summoned.name} hat alle zu sich geholt.` });
+  }, [summoned, excalidraw, notify]);
+
+  const roomTools = editable ? (
+    <RoomTools api={excalidraw} paper={collab.paper} onPaper={collab.setPaper} timer={collab.timer} onTimer={collab.timerAction} onSummon={onSummon} />
+  ) : null;
+  const renderTopRightUI = useCallback(() => <TopRight onShare={() => setDialog({ kind: "share" })} tools={roomTools} />, [roomTools]);
 
   const fatal = collab.notice?.kind === "fatal" ? collab.notice : infoError ? { kind: "fatal" as const, text: infoError } : null;
   const collabToast = collab.notice && collab.notice.kind !== "fatal" ? collab.notice : null;
 
   return (
     <div className="board-page">
-      <div className="board-canvas" ref={wrapperRef}>
-        <PaperLayer api={excalidraw} />
+      <div className={`board-canvas${isDark(collab.paper.color) ? " dark-paper" : ""}`} ref={wrapperRef} style={{ backgroundColor: collab.paper.color }}>
+        <PaperLayer api={excalidraw} paper={{ pattern: collab.paper.pattern, dark: isDark(collab.paper.color) }} />
         <Excalidraw
           excalidrawAPI={setExcalidraw}
           initialData={INITIAL_DATA}
@@ -337,6 +361,8 @@ export default function BoardPage() {
         {editable && <TableHandles api={excalidraw} />}
         {editable && <GridHandles api={excalidraw} />}
         <ZoomFit api={excalidraw} />
+        <TimerBadge timer={collab.timer} canControl={editable} onTimer={collab.timerAction} />
+        <FrameBadges api={collab.loaded ? excalidraw : null} canModerate={editable} />
         {editable && <SnapPoints api={excalidraw} />}
         <ReactionLayer api={collab.loaded ? excalidraw : null} wrapperRef={wrapperRef} meId={me.id} hoverAdd={!editable} onReact={collab.react} />
 

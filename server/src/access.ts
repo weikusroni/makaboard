@@ -16,6 +16,8 @@ export function maxRole(...roles: (Role | null | undefined)[]): Role | null {
 
 export const canEdit = (role: Role | null | undefined) => role === "editor" || role === "owner";
 export const isOwner = (role: Role | null | undefined) => role === "owner";
+/** Moderation (Timer, „Alle zu mir holen“, Hintergrund, später Sperren/Verbergen): Besitzer und Bearbeiter. */
+export const canModerate = (role: Role | null | undefined) => role === "editor" || role === "owner";
 
 export function effectiveRole(user: User, memberRole: Role | null, openToAll: OpenToAll): Role | null {
   return maxRole(memberRole, openToAll === "none" ? null : openToAll, user.isAdmin ? "owner" : null);

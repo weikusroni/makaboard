@@ -3,38 +3,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
-import {
-  IconArrangeBottom,
-  IconArrangeHCenter,
-  IconArrangeLeft,
-  IconArrangeRight,
-  IconArrangeTop,
-  IconArrangeVCenter,
-  IconCalendar,
-  IconDistributeH,
-  IconDistributeV,
-  IconChild,
-  IconCornerRound,
-  IconCornerSharp,
-  IconDownload,
-  IconDuplicate,
-  IconExternal,
-  IconHighlighter,
-  IconLayerBottom,
-  IconLayerDown,
-  IconLayerTop,
-  IconLayerUp,
-  IconLink,
-  IconMarker,
-  IconMore,
-  IconOpacity,
-  IconOpen,
-  IconPencilTip,
-  IconPlus,
-  IconSibling,
-  IconTidy,
-  IconTrash,
-} from "../components/icons";
+import { IconArrangeBottom, IconArrangeHCenter, IconArrangeLeft, IconArrangeRight, IconArrangeTop, IconArrangeVCenter, IconCalendar, IconDistributeH, IconDistributeV, IconChild, IconCornerRound, IconCornerSharp, IconDownload, IconDuplicate, IconExternal, IconHighlighter, IconLayerBottom, IconLayerDown, IconLayerTop, IconLayerUp, IconLink, IconMarker, IconMore, IconOpacity, IconOpen, IconPencilTip, IconPlus, IconSibling, IconTidy, IconTrash, IconLock, IconEye, IconEyeOff } from "../components/icons";
 import { forwardKeyToBoard, runBoardAction, type BoardAction } from "../tools/actions";
 import { arrangeSelection, selectionUnits, type ArrangeKind } from "../tools/arrange";
 import { isArrow, recolor } from "../tools/connect";
@@ -48,6 +17,7 @@ import { isHighlight } from "../tools/textstyle";
 import { isGanttFrame } from "../tools/lean/gantt";
 import { frameFill, withFrameFill } from "../tools/frames";
 import { commonImageFrame, IMAGE_FRAMES, setImageFrame, type ImageFrame } from "../tools/imageframe";
+import { isHiddenFrame, lockAreas, setFramesHidden } from "../tools/moderation";
 import { cardData, type CardData } from "./insert";
 import { canReact, myReactions, ReactionPicker } from "./Overlays";
 import { focusBoard } from "./focus";
@@ -605,6 +575,21 @@ export function SelectionBar({
     content = (
       <>
         <Swatches label="Rahmenfarbe" colors={FRAME_FILLS} active={bar.color} onPick={(c) => recolorFrames(api, bar.ids, c)} />
+        <span className="bar-sep" />
+        <BarButton onClick={() => lockAreas(api, bar.ids, true)} title="Bereich sperren – Rahmen und Inhalt lassen sich nicht mehr verschieben (Entsperren über die Plakette am Rahmen)">
+          <IconLock size={16} /> Sperren
+        </BarButton>
+        {(() => {
+          const hidden = api.getSceneElements().some((el) => bar.ids.includes(el.id) && isHiddenFrame(el));
+          return (
+            <BarButton
+              onClick={() => setFramesHidden(api, bar.ids, !hidden)}
+              title={hidden ? "Für alle einblenden" : "Für Leser und Gäste verbergen – zum Präsentieren Schritt für Schritt einblenden"}
+            >
+              {hidden ? <IconEye size={16} /> : <IconEyeOff size={16} />} {hidden ? "Einblenden" : "Verbergen"}
+            </BarButton>
+          );
+        })()}
         {bar.ids.length === 1 && (
           <>
             <span className="bar-sep" />
@@ -746,7 +731,7 @@ export function SelectionBar({
   } else if (data?.tb === "embed") {
     content = (
       <BarButton onClick={() => onOpenCard(data)} title={data.source}>
-        <IconExternal size={18} /> In Power BI öffnen
+        <IconExternal size={18} /> {data.provider === "html" ? "In neuem Tab öffnen" : "In Power BI öffnen"}
       </BarButton>
     );
   } else if (data?.tb === "link" || data?.tb === "video") {

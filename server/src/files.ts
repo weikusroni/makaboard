@@ -40,6 +40,9 @@ const MIME_BY_EXT: Record<string, string> = {
   md: "text/markdown",
   csv: "text/csv",
   json: "application/json",
+  // HTML (z. B. eine Präsentation als Webseite) – wird nur abgeschottet ausgeliefert, siehe HTML_CSP
+  html: "text/html",
+  htm: "text/html",
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -66,9 +69,30 @@ const MIME_BY_EXT: Record<string, string> = {
 /** Ausführbare oder im Browser aktive Formate werden gar nicht erst angenommen. */
 const BLOCKED_EXT = new Set([
   "exe", "msi", "msp", "bat", "cmd", "com", "scr", "pif", "cpl", "msc", "ps1", "psm1", "vbs", "vbe", "js", "jse", "mjs",
-  "wsf", "wsh", "hta", "jar", "dll", "sys", "sh", "lnk", "reg", "inf", "app", "html", "htm", "xhtml", "shtml", "svg", "svgz",
+  "wsf", "wsh", "hta", "jar", "dll", "sys", "sh", "lnk", "reg", "inf", "app", "xhtml", "shtml", "svg", "svgz",
   "xml", "xsl", "xslt", "php", "asp", "aspx", "jsp",
 ]);
+
+/**
+ * Hochgeladene HTML-Seiten laufen in einer Sandbox ohne eigene Herkunft (kein allow-same-origin): Sie kommen weder
+ * an die Sitzung noch an das Board oder die API, dürfen nichts nachladen (connect-src 'none'), keine Formulare
+ * abschicken und den MakaBoard-Tab nicht umleiten. Skripte, Stile, Bilder und Schriften von https-Quellen gehen –
+ * damit Präsentationen mit Bibliotheken aus einem CDN funktionieren. Gilt auch, wenn jemand die Adresse direkt öffnet.
+ */
+export const HTML_CSP = [
+  "sandbox allow-scripts allow-popups allow-modals allow-downloads",
+  "default-src 'none'",
+  "script-src 'unsafe-inline' 'unsafe-eval' https: data: blob:",
+  "style-src 'unsafe-inline' https: data:",
+  "img-src https: data: blob:",
+  "font-src https: data:",
+  "media-src https: data: blob:",
+  "frame-src https:",
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
 
 /** Diese Typen darf der Browser direkt anzeigen, alles andere wird heruntergeladen. */
 const INLINE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "video/mp4", "video/webm", "text/plain"]);
@@ -157,7 +181,9 @@ filesRouter.get(
     const row = rows[0];
     if (!row || !(await mayReadAttachment(req, row.board_id, id))) throw new HttpError(404, "Datei nicht gefunden");
 
-    const inline = INLINE_TYPES.has(row.mime_type) && req.query["download"] === undefined;
+    const html = row.mime_type === "text/html";
+    // HTML nur zum Ansehen/Einbetten (?view=1) direkt anzeigen, sonst als Download
+    const inline = (INLINE_TYPES.has(row.mime_type) || (html && req.query["view"] !== undefined)) && req.query["download"] === undefined;
     res.setHeader("Content-Type", row.mime_type.startsWith("text/") ? `${row.mime_type}; charset=utf-8` : row.mime_type);
     res.setHeader("Content-Disposition", contentDisposition(inline ? "inline" : "attachment", row.file_name));
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -168,7 +194,9 @@ filesRouter.get(
       "Content-Security-Policy",
       row.mime_type === "application/pdf"
         ? "frame-ancestors 'self'"
-        : "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; sandbox",
+        : html
+          ? HTML_CSP
+          : "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; sandbox",
     );
 
     const data = row.data;

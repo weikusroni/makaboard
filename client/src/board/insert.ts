@@ -55,9 +55,12 @@ export interface VideoData {
 /** Eingebetteter Bericht (Power BI): url = Adresse im Rahmen, source = zum Öffnen im Browser */
 export interface EmbedData {
   tb: "embed";
-  provider: "powerbi";
+  provider: "powerbi" | "html";
   url: string;
   source: string;
+  /** Nur bei hochgeladenen HTML-Seiten */
+  attachmentId?: string;
+  name?: string;
 }
 
 export type CardData = FileCardData | LinkCardData | VideoData | EmbedData;
@@ -175,6 +178,14 @@ async function insertAttachment(ctx: BoardContext, file: File, at: Point, anchor
     const attachment = await uploadAttachment(ctx.boardId, file, (progress) =>
       ctx.notify({ key, kind: "progress", text: `„${file.name}“ wird hochgeladen`, progress }),
     );
+    if (attachment.mimeType === "text/html") {
+      // HTML-Seite (z. B. Präsentation): gleich als abgeschottete Seite einbetten statt als Karte
+      ctx.notify({ key, kind: "info", text: `„${attachment.name}“ ist als Seite eingebettet – läuft abgeschottet vom Board.` });
+      const url = `${window.location.origin}/api/attachments/${attachment.id}?board=${ctx.boardId}&view=1`;
+      const data: EmbedData = { tb: "embed", provider: "html", url, source: url, attachmentId: attachment.id, name: attachment.name };
+      insertEmbeddable(ctx.api, url, anchor === "center" ? at : { x: at.x + 480, y: at.y }, 960, 600, { ...data });
+      return 960;
+    }
     ctx.notify({ key, kind: "progress", text: `Vorschau für „${file.name}“ wird erstellt`, progress: 1 });
     const preview = await previewPromise;
     const kind = fileKind(attachment.name);

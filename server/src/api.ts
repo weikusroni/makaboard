@@ -1,12 +1,14 @@
 import express from "express";
 import { z } from "zod";
 
-import { canEdit, getBoardAccess, getRoomRole, isOwner, type Role } from "./access.js";
+import { canEdit, canModerate, getBoardAccess, getRoomRole, isOwner, type Role } from "./access.js";
 import { config } from "./config.js";
 import { pool, query } from "./db.js";
 import { filesRouter } from "./files.js";
 import { currentUser as user, handle, HttpError, parse, uuidParam } from "./http.js";
+import { boardOutline, type OutlineElement } from "./outline.js";
 import { realtime } from "./realtime.js";
+import { hiddenIds } from "./visibility.js";
 import { canonicalPrincipal, colorForUser, searchUsers, type User } from "./users.js";
 
 const roleSchema = z.enum(["owner", "editor", "viewer"]);
@@ -398,6 +400,27 @@ apiRouter.get(
       canShare: canEdit(access.role),
       canDelete: isOwner(access.roomRole) || (canEdit(access.role) && access.createdBy === u.id),
     });
+  }),
+);
+
+/**
+ * Board (oder Auswahl über ?ids=a,b) als strukturierter Text – Grundlage für KI-Werkzeuge.
+ * Gleiche Rechte wie das Board selbst; verborgene Rahmen nur für Moderierende.
+ */
+apiRouter.get(
+  "/boards/:boardId/outline",
+  handle(async (req, res) => {
+    const u = user(req);
+    const boardId = uuidParam(req, "boardId");
+    const access = await getBoardAccess(u, boardId);
+    if (!access) throw new HttpError(404, "Board nicht gefunden");
+    const { rows } = await query<{ name: string; elements: unknown }>("select name, elements from boards where id = $1", [boardId]);
+    const stored = Array.isArray(rows[0]?.elements) ? (rows[0]!.elements as OutlineElement[]) : [];
+    const elements = (realtime.snapshot(boardId) as OutlineElement[] | null) ?? stored;
+    const hidden = canModerate(access.role) ? new Set<string>() : hiddenIds(elements);
+    const visible = hidden.size ? elements.filter((el) => !hidden.has(el.id)) : elements;
+    const ids = typeof req.query["ids"] === "string" ? req.query["ids"].split(",").filter((id) => id && id.length <= 200 && !hidden.has(id)).slice(0, 2000) : [];
+    res.json(boardOutline(visible, { boardName: rows[0]?.name, only: ids.length ? new Set(ids) : undefined }));
   }),
 );
 

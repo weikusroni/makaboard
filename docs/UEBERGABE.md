@@ -26,6 +26,10 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
    Zeitplan (Gantt) in Kalenderwochen einfügen, einen Balken ziehen (rastet ein) und über „Zeitachse“ auf Monate umschalten; Pfeil ins Leere ziehen (Formauswahl), Linie rechtwinklig/gepunktet stellen,
    „Alles“ neben dem Zoom, Wertstrom-Gerüst klein/mittel/groß, Laserpointer (K), Suche (Strg+F), drei Post-its ausrichten und verteilen, über „Stil“ halb durchsichtig und mit runden Ecken stellen (Strg+Z), Post-it mit Datum/Kürzel anlegen (Schalter im Post-it-Menü) und über ⋯ nach hinten legen, Strg+P: Rahmen als PDF speichern und das ganze Board als Poster aus mehreren A4-Seiten drucken, Baustein in die Bibliothek legen und
    nach Neuladen in einem anderen Board wiederfinden.
+   Moderation (0.6): Timer 1 min stellen (zweite Person sieht ihn, hält an, +1 min, Gong am Ende), „Alle zu mir holen“,
+   Hintergrund auf Kästchen/Himmel, Rahmen über ein Post-it ziehen und einfärben (Post-it bleibt anklickbar), Rahmen sperren und
+   entsperren, Rahmen verbergen (Leser sehen ihn nicht, auch nicht nach Neuladen) und wieder einblenden, Bild mit Passepartout,
+   `.excalidraw`-Datei ablegen, eine HTML-Seite hochladen (wird eingebettet; im neuen Tab bleibt sie abgeschottet).
 
 ## Bitte prüfen
 
@@ -40,6 +44,9 @@ Ziel: MakaBoard intern bereitstellen, an Keycloak anbinden und einer Testgruppe 
   und die Anmeldung in eingebetteten Seiten zulassen (Edge/Chrome mit Firmenkonto: Standard). Rechte bleiben in Power BI.
 
 - Bibliothek: pro Person höchstens 500 Bausteine / 0,9 MB in der Datenbank (Tabelle `user_library`), Teil des normalen Backups.
+- HTML-Uploads sind ab 0.6 erlaubt und laufen abgeschottet (Sandbox-CSP ohne eigene Herkunft, kein Nachladen). Wer das nicht will:
+  `html`/`htm` in `server/src/files.ts` wieder in `BLOCKED_EXT` eintragen.
+- Timer laufen nur im Speicher des Servers – nach einem Neustart sind laufende Timer weg (Boards und Hintergrund bleiben).
 
 ## Zum Mitentwickeln für Fachanwender
 

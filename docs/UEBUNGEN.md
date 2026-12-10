@@ -89,6 +89,14 @@ Faustregeln: eine Übung = ein Git-Commit. Vorher committen, dann ist jedes Expe
 > Prompt: „In client/src/tools/lean/gantt.ts markiert buildAxis die Wochenenden (weekend). Ergänze die festen bundesweiten Feiertage so, dass sie genauso grau erscheinen, und eine Prüfung in tests/unit/gantt.test.ts (z. B. 3.10.2027). Erst erklären, dann bauen.“
 > Lernziel: Datumslogik als reine Funktion ändern und mit einem Einzeltest absichern; warum rechnet der Zeitplan mit Tageszahlen statt mit `Date`-Objekten (Zeitzonen, Sommerzeit)?
 
+**14. Timer-Voreinstellung „2 min“** – für kurze Blitzlicht-Runden.
+> Prompt: „In client/src/board/SessionTools.tsx stehen die Voreinstellungen des Timers in PRESETS. Ergänze 2 Minuten und sortiere aufsteigend. Was prüft der Server noch einmal (server/src/session.ts, parseTimerAction)?“
+> Prüfen: Timer-Knopf rechts oben → „2 min“ → läuft bei einer zweiten Person mit.
+
+**15. Neuer Bildrahmen „Klebestreifen“** – oben ein halbtransparenter Streifen schräg über der Ecke.
+> Prompt: „In client/src/tools/imageframe.ts stehen die Bildrahmen-Stile, gezeichnet werden sie in client/src/board/PaperLayer.tsx (Abschnitt ‚Bilder‘). Ergänze einen Stil ‚Klebestreifen‘ und ein Vorschau-Symbol in ImageFrameIcon (SelectionBar.tsx). Erst erklären, dann bauen.“
+> Lernziel: Papier-Ebene unter dem Board – warum liegt ein Bildrahmen dort und nicht im Bild selbst?
+
 Das Repository enthält den Skill **apple-design** (`.claude/skills/`). Copilot nutzt ihn automatisch, wenn es um Animationen, Gesten oder Bedienung geht – du kannst ihn auch direkt ansprechen: „Nutze den Skill apple-design und prüfe die Reaktions-Popups.“
 
 ## Tipps

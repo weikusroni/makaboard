@@ -391,3 +391,67 @@ export const IconCalendar = (p: P) => (
     <path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h4M10 17h6" />
   </Icon>
 );
+
+export const IconTimer = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="13.5" r="7.5" />
+    <path d="M12 9.5v4l2.6 1.6M9.5 2.5h5M12 2.5V6" />
+  </Icon>
+);
+
+/** Alle zu mir holen: Personen ziehen zu einem Punkt */
+export const IconGather = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M3.5 5.5l4 4M20.5 5.5l-4 4M3.5 18.5l4-4M20.5 18.5l-4-4" />
+    <path d="M7.5 6.5v3h-3M16.5 6.5v3h3M7.5 17.5v-3h-3M16.5 17.5v-3h3" />
+  </Icon>
+);
+
+/** Hintergrund (Papier mit Punktraster) */
+export const IconPaper = (p: P) => (
+  <Icon {...p}>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+    <path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" strokeWidth={2.6} />
+  </Icon>
+);
+
+export const IconPause = (p: P) => (
+  <Icon {...p}>
+    <path d="M9 6v12M15 6v12" strokeWidth={2.4} />
+  </Icon>
+);
+
+export const IconStop = (p: P) => (
+  <Icon {...p}>
+    <rect x="6.5" y="6.5" width="11" height="11" rx="2" />
+  </Icon>
+);
+
+export const IconLock = (p: P) => (
+  <Icon {...p}>
+    <rect x="5" y="10.5" width="14" height="10" rx="2.2" />
+    <path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" />
+  </Icon>
+);
+
+export const IconUnlock = (p: P) => (
+  <Icon {...p}>
+    <rect x="5" y="10.5" width="14" height="10" rx="2.2" />
+    <path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 6.6-1.6" />
+  </Icon>
+);
+
+export const IconEye = (p: P) => (
+  <Icon {...p}>
+    <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </Icon>
+);
+
+export const IconEyeOff = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 4l16 16" />
+    <path d="M9.9 6.1A9.4 9.4 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.9 3.7M6.4 7.5A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.1-1" />
+  </Icon>
+);

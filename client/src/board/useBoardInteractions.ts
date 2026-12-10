@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { uploadThumbnail } from "../api";
 import { FLOW_SHAPES, insertFlowShape, type FlowKind } from "../tools/flow";
 import { importSceneFiles } from "../tools/importscene";
+import { withoutHidden } from "../tools/moderation";
 import { viewportCenter } from "../tools/scene";
 import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/postit";
 import { insertVsmSymbol, VSM_SYMBOLS, type VsmKind } from "../tools/vsm";
@@ -234,7 +235,8 @@ export function useThumbnailUpload(api: ExcalidrawImperativeAPI | null, boardId:
       busy = true;
       try {
         const blob = await exportToBlob({
-          elements,
+          // Verborgene Rahmen gehören nicht ins Vorschaubild – das sehen auch Leser in der Übersicht
+          elements: withoutHidden(elements),
           files,
           appState: { exportBackground: false, viewBackgroundColor: "transparent", exportWithDarkMode: false },
           mimeType: "image/webp",

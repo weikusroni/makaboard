@@ -27,8 +27,10 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 
 | Bereich | Umsetzung |
 |---|---|
-| Optik | Punktpapier als Hintergrund (läuft mit Zoom und Verschieben mit), weiche Schatten unter Post-its, Karten und Videos |
-| Formen, Pfeile, Rahmen, Freihand, Text, Bilder | Excalidraw (Strg + Pfeiltaste legt verbundene Formen an). **Rahmen** lassen sich über die Leiste einfärben |
+| Optik | Punktpapier als Hintergrund (läuft mit Zoom und Verschieben mit), weiche Schatten unter Post-its, Karten und Videos. **Hintergrund** rechts oben: Punkte, Kästchen oder leer und eine Farbe (auch „Tafel“ und „Nacht“) – gilt für alle, wird mit dem Board gespeichert |
+| Formen, Pfeile, Rahmen, Freihand, Text, Bilder | Excalidraw (Strg + Pfeiltaste legt verbundene Formen an). **Rahmen** lassen sich über die Leiste einfärben; ihre Fläche bleibt für Klicks durchlässig – ein Rahmen wird nur am **Rand oder Titel** gegriffen, auch wenn er später über Elemente gezogen wurde. **Bilder** bekommen in der Leiste einen Rahmen: ohne, Linie, Passepartout, Sofortbild, Schatten, schwebend |
+| Moderation | Rechts oben für Bearbeiter: **Timer** für alle (1–25 min oder eigene Dauer, Anhalten, +1 min, Gong am Ende – sichtbar oben in der Mitte, auch für Leser), **Alle zu mir holen** (alle sehen danach deinen Ausschnitt), **Hintergrund**. Am Rahmen: **Sperren** (Rahmen und Inhalt lassen sich nicht mehr verschieben, Plakette „Gesperrt“ mit Entsperren) und **Verbergen** für Leser – zum Präsentieren Schritt für Schritt **Einblenden**. Verborgenes schickt der Server Lesern gar nicht erst (auch nicht im Vorschaubild) |
+| Excalidraw-Dateien | `.excalidraw`-Datei aufs Board ziehen (oder mit Strg+V einfügen): Formen, Texte und Pfeile werden als bearbeitbare Elemente eingefügt, nicht als Datei-Karte. Kopierter Excalidraw-Code geht ebenso |
 | Flussdiagramme | „Formen“ in der Werkzeugleiste: Rechteck, Ellipse, Raute zum Aufziehen und **17 Flussdiagramm-Formen** (Start/Ende, Prozess, Entscheidung, Daten, Dokument, Unterprozess, Datenbank, Manuelle Eingabe, Vorbereitung, Manuelle Tätigkeit, Verzögerung, Verbinder, Seitenverweis, Zusammenführung, Dreieck, Blockpfeil …) – anklicken oder aufs Board ziehen, dann lostippen |
 | Lostippen | Post-it, Form, Pfeil oder Rahmen auswählen und einfach schreiben – der Text wird ersetzt (wie in Miro), statt dass Buchstaben Werkzeuge umschalten. Enter oder Doppelklick bearbeitet den vorhandenen Text |
 | Text | In der Leiste über der Auswahl: **Schriftart** (Standard, Klar, Handschrift, Plakativ, Locker, Code), **Größe**, **fett / kursiv / unterstrichen** (bei Standard und Klar), Ausrichtung, Textfarbe, **Hervorheben** (farbiger Hintergrund hinter freiem Text). Gilt immer für den ganzen Text eines Elements |
@@ -42,7 +44,7 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 | Wertstromanalyse | „Wertstrom“ in der Werkzeugleiste: alle üblichen Symbole (Prozess, Datenkasten, Lieferant/Kunde, Bestand, Push-Pfeil, Supermarkt, Pull, FIFO, Puffer, LKW, Produktionssteuerung, Info manuell/elektronisch, Produktions-/Entnahme-/Signalkanban, Kanban-Posten, Kanban im Los, Nivellierung, Go & See, Kaizen-Blitz, Mitarbeiter, Zeitlinie) oder ein fertiges Gerüst für den Ist-Wertstrom in drei Größen (**klein** 2, **mittel** 4, **groß** 6 Prozesse – mit Datenkästen, Beständen und passender Zeitlinie). Das Menü zeigt jedes Symbol als Vorschau; anklicken oder aufs Board ziehen. Jedes Symbol ist eine Gruppe – Doppelklick ändert die Beschriftung |
 | Reaktionen | 👍 ❤️ 😂 😮 🎉 👀 ✅ ❓ 👎 🔥 an Post-its und Karten, z. B. als Lesebestätigung. Auch mit Leserechten möglich; Klick auf eine Reaktion = mitreagieren, Namen im Tooltip |
 | Wer arbeitet woran | Mauszeiger mit Namen, farbiger Rahmen um das, was andere gerade ausgewählt haben, mit Namensschild (Vorname, beim Schreiben mit Stift). Text erscheint schon während des Tippens |
-| Dateien | PDF, Word, Excel, PowerPoint, Text, CSV, ZIP, Videos … über „Datei“, Drag & Drop aus dem Explorer oder Strg + V. Karte mit echter Vorschau (PDF: erste Seite, Word: Text, Excel: Tabelle, PowerPoint: erste Folie). Doppelklick öffnet PDFs, Bilder und Videos im Board, alles andere wird heruntergeladen |
+| Dateien | PDF, Word, Excel, PowerPoint, Text, CSV, ZIP, Videos … über „Datei“, Drag & Drop aus dem Explorer oder Strg + V. Karte mit echter Vorschau (PDF: erste Seite, Word: Text, Excel: Tabelle, PowerPoint: erste Folie). Doppelklick öffnet PDFs, Bilder und Videos im Board, alles andere wird heruntergeladen. **HTML-Seiten** (z. B. eine Präsentation als Webseite) werden als lebende Seite eingebettet – abgeschottet vom Board (siehe Sicherheit) |
 | Links, Videos, Power BI | „Link“ oder einfach einfügen/ablegen: YouTube- und Vimeo-Links werden als Video eingebettet, **Power-BI-Berichte** als lebender Bericht (siehe unten), SharePoint-/Office-Links und Webseiten als Karte |
 | Mindmaps | „Mindmap“: Start aus einer Auswahl mit Vorschau (Leer, Ideen sammeln, Projekt planen, Ursachen 6 M, Besprechung, SWOT) → Punkte im Editor vorausfüllen (**Enter** neue Zeile, **Tab** einrücken, **Strg + Enter** einfügen) oder eine vorhandene Gliederung einfügen. Die Mindmap wird beidseitig mit geschwungenen Ästen angeordnet. Knoten auswählen: **+-Punkte** (außen Unterpunkt, oben/unten Nachbar), **Alt + →** Unterpunkt, **Alt + ↓** Nachbarpunkt, „Ordnen“ ordnet neu an |
 | Übersicht | **Meine Boards** (persönlicher Bereich), **Mit mir geteilt**, Team-Räume; Boards mit echtem Vorschaubild |
@@ -53,8 +55,27 @@ Anmeldung über **Keycloak** (OpenID Connect), Daten in **PostgreSQL**, Betrieb 
 
 **Power BI:** Bericht in Power BI öffnen und die Adresse aus dem Browser einfügen – oder *Datei → Bericht einbetten → Website oder Portal* und den Link bzw. den iframe-Code einfügen. Jeder sieht den Bericht mit dem **eigenen** Microsoft-Konto und den eigenen Power-BI-Rechten; MakaBoard speichert keine Daten daraus. Voraussetzung: MakaBoard läuft über **HTTPS**, und der Browser darf sich in eingebetteten Seiten bei Microsoft anmelden (bei Edge/Chrome mit Firmenkonto üblich). „Im Web veröffentlichen“-Links (`/view?r=…`) funktionieren ohne Anmeldung – nur für öffentliche Daten verwenden.
 
-**Noch nicht enthalten** (Miro hat das): Abstimmungen, Timer, Präsentationsmodus, Kommentare, Versionsverlauf pro Board,
-Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich Collabora oder OnlyOffice).
+**Noch nicht enthalten** (Miro hat das): Abstimmungen, Folien-Präsentationsmodus (Rahmen als Folien), Gast-Links für Personen
+ohne Konto, Kommentare, Versionsverlauf pro Board, Office-Dateien direkt im Browser bearbeiten (dafür bräuchte es zusätzlich
+Collabora oder OnlyOffice).
+
+### Neu in 0.6.0 – Moderation
+
+- **Timer für alle** (rechts oben): Voreinstellungen 1–25 min oder eigene Dauer; läuft oben in der Mitte bei allen
+  (auch bei Lesern), Bearbeiter können anhalten, +1 min geben oder beenden; am Ende „Zeit ist um“ mit Gong
+  (synthetisch erzeugt, keine Tondatei). Wer die Seite noch nie angeklickt hat, hört den Gong je nach Browser nicht.
+- **Alle zu mir holen**: alle anderen springen auf deinen Ausschnitt (eingepasst auf ihre Bildschirmgröße).
+- **Hintergrund**: Punkte, Kästchen oder leer, zehn Farben oder eine eigene – für alle, gespeichert mit dem Board.
+- **Rahmen sperren**: Rahmen samt Inhalt lassen sich nicht mehr greifen oder verschieben; Plakette „Gesperrt“,
+  Entsperren dort. Neue Post-its im Bereich gehen weiter.
+- **Rahmen verbergen / einblenden** (Präsentation): Leser sehen verborgene Rahmen samt Inhalt nicht – der Server schickt sie
+  ihnen gar nicht erst, auch nicht im Vorschaubild der Übersicht. Bearbeiter sehen sie schraffiert mit Plakette „Verborgen“.
+- **Rahmen stören nicht mehr**: Ihre Füllfarbe macht die Fläche nicht mehr „greifbar“ – Klicks gehen an die Elemente darin,
+  auch wenn der Rahmen später darübergezogen wurde. Rahmen werden am Rand oder Titel gegriffen. Ältere Boards werden beim Öffnen umgestellt.
+- **Bildrahmen**: ohne, Linie, Passepartout, Sofortbild, Schatten, schwebend – damit sich Bilder vom Hintergrund abheben.
+- **.excalidraw-Dateien ablegen** fügt Formen, Texte und Pfeile ein (vorher wurde daraus eine Datei-Karte).
+- **HTML-Seiten einbetten**: hochgeladene `.html` wird als Seite auf dem Board gezeigt, in einer Sandbox ohne Zugriff auf Board,
+  Anmeldung und Speicher.
 
 ### Neu in 0.5.5
 
@@ -267,9 +288,17 @@ Sicherungen zusätzlich auf ein anderes System kopieren (z. B. Fileserver-Backup
 - Content Security Policy: keine externen Skripte; Schriften kommen vom eigenen Server.
   Excalidraws eingebauter CDN-Ersatz (esm.sh) wird absichtlich blockiert – Meldungen dazu in der Browser-Konsole sind normal.
 - Schreibende API-Aufrufe von fremden Adressen werden abgelehnt.
-- Dateien: Ausführbare und im Browser aktive Formate (z. B. `.exe`, `.js`, `.html`, `.svg`) werden abgelehnt.
+- Dateien: Ausführbare und im Browser aktive Formate (z. B. `.exe`, `.js`, `.svg`) werden abgelehnt.
   Nur PDFs, Bilder, Videos und Textdateien werden im Browser angezeigt, alles andere als Download ausgeliefert
   (`X-Content-Type-Options: nosniff`, Sandbox-CSP). Abruf nur mit Zugriff auf das Board.
+- HTML-Seiten (`.html`) werden nur mit `?view=1` angezeigt und dann mit `Content-Security-Policy: sandbox …` **ohne**
+  `allow-same-origin` ausgeliefert: Sie laufen als fremde Herkunft – kein Zugriff auf Cookies, Speicher, Board oder API,
+  keine Formulare, kein Nachladen per `fetch` (`connect-src 'none'`), keine Umleitung des Board-Tabs; Skripte, Stile, Bilder
+  und Schriften dürfen von https-Quellen kommen (für Präsentationen mit Bibliotheken aus einem CDN). Restrisiko: Eine Seite
+  kann Inhalte zeigen, die täuschen (z. B. ein nachgemachtes Formular) – Formulare lassen sich aber nicht abschicken.
+- Verborgene Rahmen: Der Server filtert sie für Leser bei jedem Beitreten und jeder Live-Änderung heraus (auch Bilder darin);
+  Leser können sie weder ändern noch Reaktionen daran setzen. Timer, „Alle zu mir holen“, Hintergrund, Sperren und Verbergen
+  sind Bearbeitern vorbehalten – ebenfalls im Server geprüft.
 - Vorschauen von PDF/Office entstehen im Browser der hochladenden Person; der Server öffnet keine Dokumente.
 - Eingebettete Videos laden direkt von YouTube/Vimeo (Referer: nur die Adresse des Boards, kein Pfad).
 

@@ -3,12 +3,14 @@ import type { IncomingMessage, Server as HttpServer } from "node:http";
 import type { Session, SessionData } from "express-session";
 import { Server, type Socket } from "socket.io";
 
-import { canEdit, getBoardAccess, type Role } from "./access.js";
+import { canEdit, canModerate, getBoardAccess, type Role } from "./access.js";
 import { sessionMiddleware } from "./auth.js";
 import { config } from "./config.js";
 import { query } from "./db.js";
 import { takeUploadBudget, uploadLimitText } from "./limits.js";
 import { log } from "./log.js";
+import { applyTimer, liveTimer, parsePaper, parseTimerAction, parseView, type Paper, type TimerState } from "./session.js";
+import { hiddenIds, isHiddenFrame, usedFileIds, viewerDelta } from "./visibility.js";
 import { colorForUser, getUserById, type User } from "./users.js";
 
 /** Minimale Struktur eines Excalidraw-Elements, wie es der Server braucht. */
@@ -33,7 +35,11 @@ interface BoardFile {
 interface BoardState {
   id: string;
   elements: Map<string, SceneElement>;
-  appState: { viewBackgroundColor?: string };
+  appState: { viewBackgroundColor?: string; paper?: Paper };
+  /** Laufender Timer (nur im Speicher – nach einem Neustart des Servers ist er weg) */
+  timer: TimerState | null;
+  /** Verborgene Rahmen (Präsentation) – deren Inhalt bekommen nur Moderierende */
+  hiddenFrames: Set<string>;
   fileIds: Set<string>;
   dirty: boolean;
   lastEditor: string | null;
@@ -119,10 +125,13 @@ class BoardStore {
       for (const el of row.elements) if (isSceneElement(el)) elements.set(el.id, el);
     }
     const appState = row.app_state && typeof row.app_state === "object" ? (row.app_state as BoardState["appState"]) : {};
+    if (appState.paper !== undefined && !parsePaper(appState.paper)) delete appState.paper;
     return {
       id,
       elements,
       appState,
+      timer: null,
+      hiddenFrames: new Set([...elements.values()].filter(isHiddenFrame).map((el) => el.id)),
       fileIds: new Set(files.rows.map((f) => f.file_id)),
       dirty: false,
       lastEditor: null,
@@ -203,6 +212,59 @@ class BoardStore {
 const store = new BoardStore();
 let io: Server | null = null;
 
+/** Ids, die Leser/Gäste gerade nicht sehen dürfen (schnell leer, solange kein Rahmen verborgen ist). */
+function hiddenOf(state: BoardState): Set<string> {
+  return state.hiddenFrames.size ? hiddenIds(state.elements.values()) : new Set();
+}
+
+function trackFrame(state: BoardState, el: SceneElement) {
+  if (el.type !== "frame") return;
+  if (isHiddenFrame(el)) state.hiddenFrames.add(el.id);
+  else state.hiddenFrames.delete(el.id);
+}
+
+/**
+ * Änderungen an alle im Board verteilen (außer an `except`). Moderierende bekommen alles; Leser und Gäste nur,
+ * was sie sehen dürfen – dazu frisch eingeblendete Elemente (mit Bildern) und die Ids, die sie entfernen sollen.
+ */
+function broadcastUpdate(
+  state: BoardState,
+  boardId: string,
+  accepted: SceneElement[],
+  before: ReadonlySet<string>,
+  after: ReadonlySet<string>,
+  appState?: Record<string, unknown>,
+  except?: string,
+) {
+  const room = io?.sockets.adapter.rooms.get(roomKey(boardId));
+  if (!room) return;
+  const delta = before.size || after.size ? viewerDelta(accepted, before, after, (id) => state.elements.get(id)) : null;
+  const needFiles: BoardSocket[] = [];
+  for (const sid of room) {
+    if (sid === except) continue;
+    const s = io!.sockets.sockets.get(sid) as unknown as BoardSocket | undefined;
+    if (!s) continue;
+    if (!delta || canModerate(s.data.role)) {
+      if (accepted.length || appState) s.emit("board:update", { elements: accepted, appState });
+      continue;
+    }
+    if (delta.send.length || appState) s.emit("board:update", { elements: delta.send, appState });
+    if (delta.drop.length) s.emit("board:drop", { ids: delta.drop });
+    needFiles.push(s);
+  }
+  // Eingeblendete Bilder: die Dateien hatten Leser bisher nicht
+  const revealed = delta ? delta.send.filter((el) => el.type === "image" && before.has(el.id) && typeof el["fileId"] === "string").map((el) => el["fileId"] as string) : [];
+  if (revealed.length && needFiles.length) {
+    const wanted = new Set(revealed);
+    loadFiles(boardId)
+      .then((files) => {
+        const list = files.filter((f) => wanted.has(f.id));
+        if (list.length) for (const s of needFiles) s.emit("board:files", { files: list });
+      })
+      .catch((err: unknown) => log.error("Bilder für eingeblendeten Rahmen nicht geladen", err));
+  }
+}
+
 function reactionsOf(el: SceneElement | undefined): unknown {
   const data = el?.customData;
   return data && typeof data === "object" ? (data as Record<string, unknown>)["reactions"] : undefined;
@@ -274,12 +336,18 @@ function onConnection(socket: BoardSocket) {
       socket.data.role = access.role;
       await socket.join(roomKey(boardId));
       const peers = (await io!.in(roomKey(boardId)).fetchSockets()).filter((s) => s.id !== socket.id).map((s) => peerInfo(s));
+      const now = Date.now();
+      state.timer = liveTimer(state.timer, now);
+      const hidden = canModerate(access.role) ? new Set<string>() : hiddenOf(state);
+      const used = hidden.size ? usedFileIds(state.elements.values(), hidden) : null;
       reply({
         ok: true,
         role: access.role,
-        elements: ordered(state),
+        elements: hidden.size ? ordered(state).filter((el) => !hidden.has(el.id)) : ordered(state),
         appState: state.appState,
-        files: await loadFiles(boardId),
+        timer: state.timer,
+        serverNow: now,
+        files: (await loadFiles(boardId)).filter((f) => !used || used.has(f.id)),
         peers,
         self: { socketId: socket.id, color: socket.data.color },
       });
@@ -306,14 +374,19 @@ function onConnection(socket: BoardSocket) {
     const incoming = Array.isArray(payload.elements) ? payload.elements.slice(0, MAX_ELEMENTS_PER_MESSAGE) : [];
     const accepted: SceneElement[] = [];
     const corrected: SceneElement[] = [];
+    const moderator = canModerate(socket.data.role);
+    const before = hiddenOf(state);
     for (const el of incoming) {
       if (!isSceneElement(el)) continue;
       const existing = state.elements.get(el.id);
       if (!existing && state.elements.size >= MAX_ELEMENTS_PER_BOARD) continue;
+      // Wer verborgene Rahmen nicht sehen darf, darf sie auch nicht ändern
+      if (!moderator && before.has(el.id)) continue;
       if (accepts(existing, el)) {
         const next = keepReactions(existing, el);
         if (next !== el) corrected.push(next);
         state.elements.set(next.id, next);
+        trackFrame(state, next);
         accepted.push(next);
       }
     }
@@ -326,7 +399,7 @@ function onConnection(socket: BoardSocket) {
     if (accepted.length === 0 && !appState) return;
     state.dirty = true;
     state.lastEditor = user.id;
-    socket.to(roomKey(boardId)).emit("board:update", { elements: accepted, appState });
+    broadcastUpdate(state, boardId, accepted, before, hiddenOf(state), appState, socket.id);
     // Korrigierte Elemente auch an den Absender zurück, damit alle denselben Stand haben
     if (corrected.length) socket.emit("board:update", { elements: corrected });
   });
@@ -391,6 +464,43 @@ function onConnection(socket: BoardSocket) {
     socket.to(roomKey(boardId)).emit("board:presence", { socketId: socket.id, selection, editing: socket.data.editing });
   });
 
+  // Hintergrund (Muster und Farbe) – gilt für alle, gespeichert mit dem Board
+  socket.on("board:settings", (payload: { boardId?: unknown; paper?: unknown }) => {
+    const boardId = socket.data.boardId;
+    if (!boardId || payload?.boardId !== boardId) return;
+    if (!canModerate(socket.data.role)) return void socket.emit("board:error", { message: "Den Hintergrund können nur Bearbeiter ändern." });
+    const state = store.get(boardId);
+    const paper = parsePaper(payload.paper);
+    if (!state || !paper) return;
+    state.appState.paper = paper;
+    state.dirty = true;
+    state.lastEditor = user.id;
+    io!.to(roomKey(boardId)).emit("board:settings", { paper });
+  });
+
+  // Timer für alle (Brainstorming, Pausen): stellen dürfen Bearbeiter, sehen tun ihn alle
+  socket.on("board:timer", (payload: { boardId?: unknown } & Record<string, unknown>) => {
+    const boardId = socket.data.boardId;
+    if (!boardId || payload?.boardId !== boardId) return;
+    if (!canModerate(socket.data.role)) return void socket.emit("board:error", { message: "Den Timer können nur Bearbeiter stellen." });
+    const state = store.get(boardId);
+    const action = parseTimerAction(payload);
+    if (!state || !action) return;
+    const now = Date.now();
+    state.timer = applyTimer(state.timer, action, now, user.displayName);
+    io!.to(roomKey(boardId)).emit("board:timer", { timer: state.timer, serverNow: now, action: action.action, by: user.displayName });
+  });
+
+  // „Alle zu mir holen“: die anderen springen auf den Ausschnitt der moderierenden Person
+  socket.on("board:summon", (payload: { boardId?: unknown; view?: unknown }) => {
+    const boardId = socket.data.boardId;
+    if (!boardId || payload?.boardId !== boardId) return;
+    if (!canModerate(socket.data.role)) return;
+    const view = parseView(payload.view);
+    if (!view) return;
+    socket.to(roomKey(boardId)).emit("board:summon", { view, name: user.displayName });
+  });
+
   // Emoji-Reaktion umschalten – auch mit Leserechten erlaubt
   socket.on("board:react", (payload: { boardId?: unknown; elementId?: unknown; emoji?: unknown }) => {
     const boardId = socket.data.boardId;
@@ -401,6 +511,8 @@ function onConnection(socket: BoardSocket) {
     if (!state || !REACTIONS.includes(emoji)) return;
     const el = state.elements.get(elementId);
     if (!el || el.isDeleted) return;
+    const hidden = hiddenOf(state);
+    if (hidden.has(elementId) && !canModerate(socket.data.role)) return;
     const customData = el.customData && typeof el.customData === "object" ? (el.customData as Record<string, unknown>) : {};
     const reactions: Record<string, { u: string; n: string }[]> = {};
     const existing = customData["reactions"];
@@ -425,7 +537,7 @@ function onConnection(socket: BoardSocket) {
     };
     state.elements.set(next.id, next);
     state.dirty = true;
-    io!.to(roomKey(boardId)).emit("board:update", { elements: [next] });
+    broadcastUpdate(state, boardId, [next], hidden, hidden);
   });
 
   socket.on("disconnect", () => {
@@ -485,13 +597,23 @@ async function recheckSockets(match: (data: SocketData) => boolean) {
         socket.emit("board:access-revoked", { message: "Dein Zugriff auf dieses Board wurde entfernt." });
         await leaveCurrentBoard(socket);
       } else if (access.role !== socket.data.role) {
+        const wasModerator = canModerate(socket.data.role);
         socket.data.role = access.role;
         socket.emit("board:role", { role: access.role });
+        const state = store.get(socket.data.boardId);
+        const hidden = state && wasModerator && !canModerate(access.role) ? hiddenOf(state) : null;
+        if (hidden?.size) socket.emit("board:drop", { ids: [...hidden] });
       }
     }
 }
 
 export const realtime = {
+  /** Aktueller Stand eines gerade geöffneten Boards (sonst null – dann gilt der gespeicherte Stand). */
+  snapshot(boardId: string): SceneElement[] | null {
+    const state = store.get(boardId);
+    return state ? [...state.elements.values()] : null;
+  },
+
   /** Nach Änderungen an Raum-Mitgliedern oder Sichtbarkeit */
   refreshRoomAccess(roomId: string) {
     return recheckSockets((data) => data.roomId === roomId);

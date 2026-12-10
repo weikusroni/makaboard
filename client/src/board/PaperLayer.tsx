@@ -16,6 +16,12 @@ const OFF = 30000;
 
 type ShadowKind = "postit" | "card" | "node";
 
+/** Hintergrund des Boards: Muster und ob die Farbe dunkel ist (dann helles Raster). */
+export interface PaperLook {
+  pattern: "dots" | "grid" | "plain";
+  dark: boolean;
+}
+
 interface View {
   scrollX: number;
   scrollY: number;
@@ -99,31 +105,51 @@ export function drawPaper(
   dpr: number,
   elements: readonly ExcalidrawElement[],
   view: View,
+  paper: PaperLook = { pattern: "dots", dark: false },
 ) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const z = view.zoom;
 
-  // Punktraster: Abstand verdoppeln, wenn es beim Herauszoomen zu dicht würde
+  // Punkt- oder Kästchenraster: Abstand verdoppeln, wenn es beim Herauszoomen zu dicht würde
   let sceneStep = BASE_STEP;
   while (sceneStep * z < 13) sceneStep *= 2;
   const step = sceneStep * z;
-  const alpha = Math.min(1, 0.55 + (step - 13) / 30) * 0.3;
-  const radius = Math.max(0.85, Math.min(1.5, 1.15 * Math.sqrt(z)));
+  const alpha = Math.min(1, 0.55 + (step - 13) / 30) * (paper.dark ? 0.38 : 0.3);
+  const ink = paper.dark ? "255, 255, 255" : DOT_COLOR;
   const ox = mod(view.scrollX * z, step);
   const oy = mod(view.scrollY * z, step);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = `rgba(${DOT_COLOR}, ${alpha.toFixed(3)})`;
-  ctx.beginPath();
-  for (let x = ox; x <= width + step; x += step) {
-    const px = Math.round(x * dpr) / dpr;
-    for (let y = oy; y <= height + step; y += step) {
-      const py = Math.round(y * dpr) / dpr;
-      ctx.moveTo(px + radius, py);
-      ctx.arc(px, py, radius, 0, Math.PI * 2);
+  if (paper.pattern === "dots") {
+    const radius = Math.max(0.85, Math.min(1.5, 1.15 * Math.sqrt(z)));
+    ctx.fillStyle = `rgba(${ink}, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    for (let x = ox; x <= width + step; x += step) {
+      const px = Math.round(x * dpr) / dpr;
+      for (let y = oy; y <= height + step; y += step) {
+        const py = Math.round(y * dpr) / dpr;
+        ctx.moveTo(px + radius, py);
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+      }
     }
+    ctx.fill();
+  } else if (paper.pattern === "grid") {
+    // Kästchen: feine Linien, jede fünfte etwas kräftiger
+    const major = step * 5;
+    const mx = mod(view.scrollX * z, major);
+    const my = mod(view.scrollY * z, major);
+    ctx.lineWidth = 1 / dpr;
+    ctx.strokeStyle = `rgba(${ink}, ${(alpha * 0.55).toFixed(3)})`;
+    ctx.beginPath();
+    for (let x = ox; x <= width; x += step) ctx.moveTo(Math.round(x * dpr) / dpr + 0.5 / dpr, 0), ctx.lineTo(Math.round(x * dpr) / dpr + 0.5 / dpr, height);
+    for (let y = oy; y <= height; y += step) ctx.moveTo(0, Math.round(y * dpr) / dpr + 0.5 / dpr), ctx.lineTo(width, Math.round(y * dpr) / dpr + 0.5 / dpr);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(${ink}, ${(alpha * 0.9).toFixed(3)})`;
+    ctx.beginPath();
+    for (let x = mx; x <= width; x += major) ctx.moveTo(Math.round(x * dpr) / dpr + 0.5 / dpr, 0), ctx.lineTo(Math.round(x * dpr) / dpr + 0.5 / dpr, height);
+    for (let y = my; y <= height; y += major) ctx.moveTo(0, Math.round(y * dpr) / dpr + 0.5 / dpr), ctx.lineTo(width, Math.round(y * dpr) / dpr + 0.5 / dpr);
+    ctx.stroke();
   }
-  ctx.fill();
 
   // Rahmen-Füllung: Excalidraw zeichnet Rahmen nur als Umriss – die Farbe liegt hier auf dem Papier
   // (Rundung wie Excalidraws Rahmen: 8 px auf dem Bildschirm)
@@ -235,8 +261,14 @@ export function drawPaper(
   }
 }
 
-export function PaperLayer({ api }: { api: ExcalidrawImperativeAPI | null }) {
+export function PaperLayer({ api, paper }: { api: ExcalidrawImperativeAPI | null; paper?: PaperLook }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const look = useRef<PaperLook | undefined>(paper);
+  const redraw = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    look.current = paper;
+    redraw.current();
+  }, [paper?.pattern, paper?.dark]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const canvas = ref.current;
@@ -260,13 +292,14 @@ export function PaperLayer({ api }: { api: ExcalidrawImperativeAPI | null }) {
         scrollX: state?.scrollX ?? 0,
         scrollY: state?.scrollY ?? 0,
         zoom: state?.zoom.value ?? 1,
-      });
+      }, look.current);
       // Messwert für Tests/Diagnose: Dauer des letzten Zeichnens in ms
       canvas.dataset.drawMs = (performance.now() - started).toFixed(2);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(draw);
     };
+    redraw.current = schedule;
     const resize = new ResizeObserver(schedule);
     resize.observe(canvas);
     const unsubscribe = api?.onChange(schedule);
@@ -278,5 +311,5 @@ export function PaperLayer({ api }: { api: ExcalidrawImperativeAPI | null }) {
     };
   }, [api]);
 
-  return <canvas ref={ref} className="paper-layer" aria-hidden="true" />;
+  return <canvas ref={ref} className="paper-layer" aria-hidden="true" data-pattern={paper?.pattern ?? "dots"} />;
 }

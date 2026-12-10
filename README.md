@@ -14,7 +14,9 @@ Deutsch: [README.de.md](README.de.md)
 
 ## Features
 
-- **Infinite canvas** built on [Excalidraw](https://github.com/excalidraw/excalidraw): shapes, arrows, frames (with fill colour), freehand, text, images
+- **Infinite canvas** built on [Excalidraw](https://github.com/excalidraw/excalidraw): shapes, arrows, frames (with fill colour – the fill never swallows clicks; frames are picked at their edge or title), freehand, text, images with a frame style (line, passe-partout, instant photo, shadow, lifted)
+- **Facilitation** (top right, for editors): a **timer** everyone sees (presets or custom, pause, +1 min, gong at the end), **bring everyone to me**, and the **board background** (dots, grid or plain, ten colours or your own). On frames: **lock** an area and **hide** a frame from viewers to reveal it step by step while presenting – hidden content is never sent to viewers by the server
+- **Drop an `.excalidraw` file** to insert its shapes, texts and arrows as editable elements; **HTML pages** are embedded live in a sandbox without access to the board, the session or storage
 - **Flowcharts**: 17 shapes (start/end, process, decision, data, document, subprocess, database, manual input, preparation, delay, connector, off-page, merge …) – click to place or drag onto the board, then just type
 - **Sticky notes that look like sticky notes**: dotted paper, soft shadows, handwriting font, 8 colours, drag them from the toolbar
 - **Just start typing**: select a sticky note, shape, arrow or frame and type – the text is replaced instead of triggering tool shortcuts (like Miro)
@@ -55,7 +57,7 @@ Deutsch: [README.de.md](README.de.md)
 
 Screenshots and video are generated from a real browser session: `npm run demo:screenshots`, `npm run demo:video` (see `docs/DEMOVIDEO.md`).
 
-Security notes: permissions are checked on the server for every request and live change; an e-mail address only counts (for shares and `ADMIN_USERS`) when the identity provider does not report it as unverified (`email_verified=false`).
+Security notes: permissions are checked on the server for every request and live change; an e-mail address only counts (for shares and `ADMIN_USERS`) when the identity provider does not report it as unverified (`email_verified=false`). Uploaded HTML is served with a `sandbox` CSP without `allow-same-origin` and `connect-src 'none'`. Hidden frames are filtered out on the server for viewers (join, live updates, images, reactions, thumbnail).
 
 ## Quick start
 
@@ -91,8 +93,8 @@ Stack: Node.js 22, Express 5, Socket.IO, openid-client, PostgreSQL, React 19, Vi
 
 The idea is a whiteboard for **lean teams** on the shop floor, not just another Miro copy:
 
-1. **Lean toolkit** (value stream mapping, problem-solving story, 5-Why tree, Ishikawa, Kata storyboard, DMAIC, Makigami, process mapping, SIPOC, timeline/Gantt, OSI reference model and data lakehouse are in) – next: text to diagram (Mermaid)
-2. **AI assistant (optional)** – any OpenAI-compatible endpoint (Open WebUI, Ollama, Azure): review a problem-solving story, rephrase text
+1. **Lean toolkit** (value stream mapping, problem-solving story, 5-Why tree, Ishikawa, Kata storyboard, DMAIC, Makigami, process mapping, SIPOC, timeline/Gantt, OSI reference model and data lakehouse are in) and **facilitation** (timer, bring everyone to me, lock and hide frames are in) – next: guest links with limited rights
+2. **AI assistant (optional)** – board tools on the server (read a board or selection as structured text, insert diagrams with the board's own shapes), exposed as an MCP server for Open WebUI and as a chat panel in the board (any OpenAI-compatible endpoint: Open WebUI, Ollama, Azure): "summarise this board", "turn this problem-solving story into an info mail", "draw the process"
 3. **Problem database** – problem-solving stories stored as structured data with embeddings (pgvector): "have we had this before?"
 4. **Actions to tasks** – export, then one connector (Planner or Jira)
 

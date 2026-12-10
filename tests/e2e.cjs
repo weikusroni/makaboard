@@ -2224,7 +2224,7 @@ async function socketFor(context) {
     }
 
     // 9) Board-Werkzeuge ab 0.6 (eigenes Board, eigene Datei): Import, Rahmen, Bilder, Hintergrund, Timer, Moderation …
-    await require("./e2e-tools.cjs")({ browser, APP, SHOTS, FIXTURES, check, sql, sleep, newUser, openBoard, sceneToClient, elementCount, waitForCount, roomId, markus: markus, anna, otto, berta, a, b, c, d });
+    await require("./e2e-tools.cjs")({ browser, APP, SHOTS, FIXTURES, check, sql, sleep, newUser, openBoard, sceneToClient, elementCount, waitForCount, socketFor, roomId, markus: markus, anna, otto, berta, a, b, c, d });
     await openBoard(a, boardId);
 
     // 8) Übersicht + Abmelden
