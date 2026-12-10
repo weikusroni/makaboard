@@ -1,6 +1,8 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef } from "react";
+import { frameFill } from "../tools/frames";
+import { imageFrameMat, imageFrameOf } from "../tools/imageframe";
 
 /**
  * Papier unter der (transparenten) Zeichenfläche: Punktraster, das mit Zoom und Verschieben mitläuft,
@@ -129,13 +131,14 @@ export function drawPaper(
   for (const el of elements) if (el.type === "frame" || el.type === "magicframe") frames.set(el.id, el);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   for (const frame of frames.values()) {
-    if (frame.isDeleted || !frame.backgroundColor || frame.backgroundColor === "transparent") continue;
+    const fill = frameFill(frame);
+    if (frame.isDeleted || !fill) continue;
     const x = (frame.x + view.scrollX) * z;
     const y = (frame.y + view.scrollY) * z;
     const w = frame.width * z;
     const h = frame.height * z;
     if (x > width || y > height || x + w < 0 || y + h < 0) continue;
-    ctx.fillStyle = frame.backgroundColor;
+    ctx.fillStyle = fill;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8);
     else ctx.rect(x, y, w, h);
@@ -166,6 +169,68 @@ export function drawPaper(
     if (el.angle) ctx.rotate(el.angle);
     ctx.translate(-w / 2, -h / 2);
     drawShadow(ctx, dpr, kind, w, h, cornerRadius(el) * z, z);
+    ctx.restore();
+  }
+
+  // Bilder: Linie, Passepartout, Sofortbild und Schatten – damit sie sich vom Papier abheben
+  for (const el of elements) {
+    if (el.isDeleted || el.type !== "image") continue;
+    const style = imageFrameOf(el);
+    if (!style) continue;
+    const w = Math.abs(el.width) * z;
+    const h = Math.abs(el.height) * z;
+    const x = (el.x + view.scrollX) * z;
+    const y = (el.y + view.scrollY) * z;
+    const margin = 90 * z + 40;
+    if (x > width + margin || y > height + margin || x + w < -margin || y + h < -margin) continue;
+    ctx.save();
+    const frame = el.frameId ? frames.get(el.frameId) : undefined;
+    if (frame) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.beginPath();
+      ctx.rect((frame.x + view.scrollX) * z, (frame.y + view.scrollY) * z, frame.width * z, frame.height * z);
+      ctx.clip();
+    }
+    const [mt, mr, mb, ml] = imageFrameMat(style, el.width, el.height).map((v) => v * z) as [number, number, number, number];
+    const r = cornerRadius(el) * z;
+    const s = Math.max(0.7, Math.min(1.8, z));
+    const place = (offX: number) => {
+      ctx.setTransform(dpr, 0, 0, dpr, offX * dpr, 0);
+      ctx.translate(x + w / 2, y + h / 2);
+      if (el.angle) ctx.rotate(el.angle);
+      ctx.translate(-w / 2, -h / 2);
+    };
+    if (style === "line") {
+      place(0);
+      ctx.strokeStyle = "rgba(35, 36, 39, 0.34)";
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, -0.5, -0.5, w + 1, h + 1, r);
+      ctx.stroke();
+    } else if (style === "shadow" || style === "lifted") {
+      const lifted = style === "lifted";
+      place(-OFF);
+      ctx.fillStyle = "#000";
+      setShadow(ctx, dpr, "rgba(35, 36, 39, 0.18)", (lifted ? 5 : 3) * s, (lifted ? 2 : 1) * s);
+      roundRectPath(ctx, 0, 0, w, h, r);
+      ctx.fill();
+      setShadow(ctx, dpr, `rgba(35, 36, 39, ${lifted ? 0.28 : 0.17})`, (lifted ? 34 : 14) * s, (lifted ? 18 : 5) * s);
+      roundRectPath(ctx, w * 0.04, h * 0.08, w * 0.92, h * 0.9, r);
+      ctx.fill();
+    } else {
+      // Weißer Rand (Passepartout, Sofortbild) mit feiner Kante und leichtem Schatten
+      place(0);
+      const polaroid = style === "polaroid";
+      ctx.shadowColor = polaroid ? "rgba(35, 36, 39, 0.24)" : "rgba(35, 36, 39, 0.10)";
+      ctx.shadowBlur = (polaroid ? 16 : 4) * s * dpr;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = (polaroid ? 6 : 1) * s * dpr;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-ml, -mt, w + ml + mr, h + mt + mb);
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = "rgba(35, 36, 39, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-ml + 0.5, -mt + 0.5, w + ml + mr - 1, h + mt + mb - 1);
+    }
     ctx.restore();
   }
 }

@@ -46,13 +46,15 @@ import { isTableCell, tableCommand, tableIdOf, tableSelection } from "../tools/t
 import { opacitySnapshot, setOpacity, setRoundness, styleState } from "../tools/style";
 import { isHighlight } from "../tools/textstyle";
 import { isGanttFrame } from "../tools/lean/gantt";
+import { frameFill, withFrameFill } from "../tools/frames";
+import { commonImageFrame, IMAGE_FRAMES, setImageFrame, type ImageFrame } from "../tools/imageframe";
 import { cardData, type CardData } from "./insert";
 import { canReact, myReactions, ReactionPicker } from "./Overlays";
 import { focusBoard } from "./focus";
 import { LineControls } from "./LineControls";
 import { TextControls } from "./TextControls";
 
-type Mode = "multi" | "postit" | "mindmap" | "file" | "link" | "video" | "embed" | "table" | "arrow" | "shape" | "flow" | "frame" | "text" | "pen";
+type Mode = "multi" | "postit" | "mindmap" | "file" | "link" | "video" | "embed" | "table" | "arrow" | "shape" | "flow" | "frame" | "text" | "pen" | "image";
 
 const STROKES = ["#232427", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5"];
 const FILLS = ["#ffffff", "#fff3bf", "#d3f9d8", "#d0ebff", "#ffe3e3", "#e5dbff"];
@@ -107,6 +109,7 @@ function computeBar(api: ExcalidrawImperativeAPI): Bar | null {
     else if (tb === "file" || tb === "link" || tb === "video" || tb === "embed") mode = tb;
     else if (isArrow(elements[0])) mode = "arrow";
   }
+  if (!mode && elements.every((el) => el.type === "image" && !tbOf(el))) mode = "image";
   if (!mode && elements.every((el) => el.type === "frame")) mode = "frame";
   else if (!mode && elements.every((el) => el.type === "freedraw")) mode = "pen";
   else if (!mode && elements.every((el) => (el.type === "text" && !tbOf(el)) || isHighlight(el))) mode = "text";
@@ -128,7 +131,7 @@ function computeBar(api: ExcalidrawImperativeAPI): Bar | null {
   const colors = new Set(
     mode === "flow"
       ? [flowFill(all, elements[0]!.groupIds[0] ?? "")]
-      : elements.map((el) => (mode === "postit" || filled(el) ? el.backgroundColor : el.strokeColor)),
+      : elements.map((el) => (el.type === "frame" ? (frameFill(el) ?? "transparent") : mode === "postit" || filled(el) ? el.backgroundColor : el.strokeColor)),
   );
   const byId = new Map(all.map((el) => [el.id, el]));
   const ver = elements
@@ -155,8 +158,59 @@ function computeBar(api: ExcalidrawImperativeAPI): Bar | null {
 
 function recolorFrames(api: ExcalidrawImperativeAPI, ids: readonly string[], color: string) {
   const set = new Set(ids);
-  const elements = api.getSceneElementsIncludingDeleted().map((el) => (set.has(el.id) && el.type === "frame" ? newElementWith(el, { backgroundColor: color }) : el));
+  const elements = api.getSceneElementsIncludingDeleted().map((el) => (set.has(el.id) && el.type === "frame" ? withFrameFill(el, color) : el));
   api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+}
+
+/** Kleine Vorschau je Bildrahmen-Stil (Bild = blaue Fläche mit Berg und Sonne). */
+function ImageFrameIcon({ kind }: { kind: ImageFrame }) {
+  const pic = (x: number, y: number, w: number, h: number) => (
+    <g>
+      <rect x={x} y={y} width={w} height={h} rx={0.6} fill="#8fb8de" />
+      <path d={`M${x} ${y + h} l${w * 0.35} ${-h * 0.55} l${w * 0.25} ${h * 0.3} l${w * 0.15} ${-h * 0.15} l${w * 0.25} ${h * 0.4} z`} fill="#4f7fae" />
+      <circle cx={x + w * 0.75} cy={y + h * 0.3} r={Math.min(w, h) * 0.12} fill="#fff4c2" />
+    </g>
+  );
+  return (
+    <svg width={24} height={20} viewBox="0 0 24 20" aria-hidden="true">
+      {(kind === "shadow" || kind === "lifted") && (
+        <>
+          <defs>
+            <filter id={`mb-imgf-${kind}`} x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation={kind === "lifted" ? 1.6 : 0.9} />
+            </filter>
+          </defs>
+          <rect x={6} y={kind === "lifted" ? 7.5 : 5.5} width={12} height={9} fill="rgba(20,20,30,0.45)" filter={`url(#mb-imgf-${kind})`} />
+        </>
+      )}
+      {kind === "mat" && <rect x={3} y={2.5} width={18} height={15} fill="#fff" stroke="#9aa0a6" strokeWidth={0.8} />}
+      {kind === "polaroid" && <rect x={4.5} y={1} width={15} height={18} fill="#fff" stroke="#9aa0a6" strokeWidth={0.8} />}
+      {kind === "mat" ? pic(5.5, 5, 13, 10) : kind === "polaroid" ? pic(6.5, 3, 11, 10) : pic(5, 4, 14, 11)}
+      {kind === "line" && <rect x={5} y={4} width={14} height={11} fill="none" stroke="#232427" strokeWidth={1} />}
+      {kind === "lifted" && <rect x={5} y={2.5} width={14} height={11} fill="none" />}
+    </svg>
+  );
+}
+
+function ImageFramePicker({ active, onPick }: { active: ImageFrame | null; onPick: (f: ImageFrame) => void }) {
+  return (
+    <div className="bar-swatches bar-imgframes" role="group" aria-label="Bildrahmen">
+      {IMAGE_FRAMES.map((f) => (
+        <button
+          key={f.id}
+          type="button"
+          className={`bar-btn bar-icon${active === f.id ? " on" : ""}`}
+          title={`${f.name} – ${f.hint}`}
+          aria-label={`Bildrahmen ${f.name}`}
+          aria-pressed={active === f.id}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onPick(f.id)}
+        >
+          <ImageFrameIcon kind={f.id} />
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function Swatches({ colors, active, onPick, label }: { colors: readonly { value: string; name: string }[]; active: string | null; onPick: (c: string) => void; label: string }) {
@@ -544,6 +598,9 @@ export function SelectionBar({
         <span className="bar-sep" />
       </>,
     );
+  } else if (bar.mode === "image") {
+    const current = commonImageFrame(api.getSceneElements().filter((el) => bar.ids.includes(el.id)));
+    content = <ImageFramePicker active={current} onPick={(f) => setImageFrame(api, bar.ids, f)} />;
   } else if (bar.mode === "frame") {
     content = (
       <>

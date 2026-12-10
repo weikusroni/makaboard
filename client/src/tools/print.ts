@@ -3,6 +3,8 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { boardFontsReady } from "./fonts";
+import { frameFill } from "./frames";
+import { imageFrameMat, imageFrameOf } from "./imageframe";
 
 /**
  * Drucken und PDF: ein Bereich des Boards als echte Vektorgrafik (Text bleibt Text, beliebig zoombar)
@@ -192,13 +194,13 @@ export async function exportRegionSvg(api: ExcalidrawImperativeAPI, box: Box, in
   const under = document.createElementNS(SVG_NS, "g");
   under.setAttribute("class", "mb-print-under");
   for (const el of inside) {
-    if (el.type === "frame" && el.backgroundColor && el.backgroundColor !== "transparent") {
+    if (el.type === "frame" && frameFill(el)) {
       const r = document.createElementNS(SVG_NS, "rect");
       r.setAttribute("x", String(el.x - ux1));
       r.setAttribute("y", String(el.y - uy1));
       r.setAttribute("width", String(el.width));
       r.setAttribute("height", String(el.height));
-      r.setAttribute("fill", el.backgroundColor);
+      r.setAttribute("fill", frameFill(el)!);
       under.appendChild(r);
     } else if (isPostit(el)) {
       const r = document.createElementNS(SVG_NS, "rect");
@@ -209,6 +211,21 @@ export async function exportRegionSvg(api: ExcalidrawImperativeAPI, box: Box, in
       r.setAttribute("fill", "#cfcdc4");
       if (el.angle) r.setAttribute("transform", `rotate(${(el.angle * 180) / Math.PI} ${el.x - ux1 + el.width / 2} ${el.y - uy1 + el.height / 2})`);
       under.appendChild(r);
+    } else if (imageFrameOf(el) === "line" || imageFrameOf(el) === "mat" || imageFrameOf(el) === "polaroid") {
+      // Bildrahmen: Linie bzw. weißer Rand (Schatten werden wie bei Post-its nicht gedruckt)
+      const [mt, mr, mb, ml] = imageFrameMat(imageFrameOf(el), el.width, el.height);
+      const line = imageFrameOf(el) === "line";
+      const r = document.createElementNS(SVG_NS, "rect");
+      r.setAttribute("x", String(el.x - ux1 - ml - (line ? 0.5 : 0)));
+      r.setAttribute("y", String(el.y - uy1 - mt - (line ? 0.5 : 0)));
+      r.setAttribute("width", String(el.width + ml + mr + (line ? 1 : 0)));
+      r.setAttribute("height", String(el.height + mt + mb + (line ? 1 : 0)));
+      r.setAttribute("fill", line ? "none" : "#ffffff");
+      r.setAttribute("stroke", line ? "#8d8f94" : "#d4d4d4");
+      r.setAttribute("stroke-width", "1");
+      if (el.angle) r.setAttribute("transform", `rotate(${(el.angle * 180) / Math.PI} ${el.x - ux1 + el.width / 2} ${el.y - uy1 + el.height / 2})`);
+      if (line) svg.appendChild(r);
+      else under.appendChild(r);
     }
   }
   const first = [...svg.children].find((c) => !["metadata", "defs", "style"].includes(c.tagName.toLowerCase()));

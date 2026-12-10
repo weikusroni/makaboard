@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { uploadThumbnail } from "../api";
 import { FLOW_SHAPES, insertFlowShape, type FlowKind } from "../tools/flow";
+import { importSceneFiles } from "../tools/importscene";
+import { viewportCenter } from "../tools/scene";
 import { insertPostit, insertPostitWithText, lastPostitColor } from "../tools/postit";
 import { insertVsmSymbol, VSM_SYMBOLS, type VsmKind } from "../tools/vsm";
 import { FLOW_DRAG_TYPE, POSTIT_DRAG_TYPE, VSM_DRAG_TYPE } from "./Toolbar";
@@ -164,7 +166,8 @@ export function useBoardInteractions({
       const files = Array.from(dt.files ?? []);
       if (files.length) {
         stop(e);
-        void insertFiles(context, files, point);
+        // Excalidraw-Dateien (.excalidraw) werden als Elemente eingefügt, alles andere als Datei-Karte
+        void importSceneFiles(api, files, point).then((rest) => (rest.length ? insertFiles(context, rest, point) : undefined));
         return;
       }
       const uri = (dt.getData("text/uri-list") || dt.getData("text/plain")).split(/\r?\n/).find((l) => l && !l.startsWith("#")) ?? "";
@@ -188,7 +191,8 @@ export function useBoardInteractions({
       const files = Array.from(e.clipboardData?.files ?? []);
       if (!files.length || files.every((f) => /^image\//.test(f.type))) return;
       stop(e);
-      void insertFiles(context, files, lastPointer.current ?? undefined);
+      const at = lastPointer.current ?? undefined;
+      void importSceneFiles(api, files, at ?? viewportCenter(api)).then((rest) => (rest.length ? insertFiles(context, rest, at) : undefined));
     };
 
     wrapper.addEventListener("dragenter", onDragEnter, true);

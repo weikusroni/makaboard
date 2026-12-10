@@ -927,9 +927,9 @@ async function socketFor(context) {
         const r = c.getBoundingClientRect();
         const dpr = c.width / r.width;
         const px = c.getContext("2d").getImageData(Math.round((x - r.left) * dpr), Math.round((y - r.top) * dpr), 1, 1).data;
-        return { bg: f.backgroundColor, px: [px[0], px[1], px[2]] };
+        return { bg: f.customData && f.customData.fill, own: f.backgroundColor, px: [px[0], px[1], px[2]] };
       }, [f1.x + 130, f1.y + 90]);
-      check(framePx.bg === "#e7f5ff" && framePx.px[0] === 231 && framePx.px[2] === 255, "Rahmenfarbe ändern: Fläche wird eingefärbt", JSON.stringify(framePx));
+      check(framePx.bg === "#e7f5ff" && framePx.own === "transparent" && framePx.px[0] === 231 && framePx.px[2] === 255, "Rahmenfarbe ändern: Fläche wird eingefärbt (Farbe am Rahmen gespeichert, Fläche bleibt durchlässig)", JSON.stringify(framePx));
 
       // Stifte: Textmarker halbtransparent, danach zeichnen Formen wieder deckend
       await blank();
@@ -2222,6 +2222,10 @@ async function socketFor(context) {
       await put(a, { libraryItems: [] });
       await openBoard(a, boardId);
     }
+
+    // 9) Board-Werkzeuge ab 0.6 (eigenes Board, eigene Datei): Import, Rahmen, Bilder, Hintergrund, Timer, Moderation …
+    await require("./e2e-tools.cjs")({ browser, APP, SHOTS, FIXTURES, check, sql, sleep, newUser, openBoard, sceneToClient, elementCount, waitForCount, roomId, markus: markus, anna, otto, berta, a, b, c, d });
+    await openBoard(a, boardId);
 
     // 8) Übersicht + Abmelden
     await a.screenshot({ path: `${SHOTS}/04c-board-komplett.png` });
